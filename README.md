@@ -5,6 +5,7 @@ A coding-agent task and its automated reward, built on
 @ `f0c8575` (MIT), and evaluated across three model tiers.
 
 **Start here: [`task/docs/REPORT.pdf`](task/docs/REPORT.pdf)** — 3 pages, the whole story.
+For how the code is organised and why, see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
@@ -44,6 +45,9 @@ evaluator is not permissive.
 | Report | [`task/docs/REPORT.pdf`](task/docs/REPORT.pdf) (`.tex`, and `.md` in Turkish) |
 
 ### Layout
+
+[`ARCHITECTURE.md`](ARCHITECTURE.md) walks through how a scoring run flows, what each
+hidden suite grades, and the design decisions embedded in the harness.
 
 ```
 task/

@@ -1,0 +1,70 @@
+diff --git a/src/guard_eval_harness/metrics/correction.py b/src/guard_eval_harness/metrics/correction.py
+index 11bad9c..ee3c39e 100644
+--- a/src/guard_eval_harness/metrics/correction.py
++++ b/src/guard_eval_harness/metrics/correction.py
+@@ -159,7 +159,7 @@ class PlattCalibrator:
+     @classmethod
+     def from_dict(cls, payload: dict[str, Any]) -> PlattCalibrator:
+         """Rebuild a corrector from :meth:`to_dict` output."""
+-        return cls(slope=float(payload["slope"]), intercept=0.0)
++        return cls(slope=float(payload["slope"]), intercept=float(payload["intercept"]))
+ 
+ 
+ class IsotonicCalibrator:
+@@ -345,20 +345,46 @@ def apply_calibration(
+     effective = min(folds, len(rows)) if rows else folds
+     effective = max(2, effective)
+ 
++    # Assign each sample to a fold deterministically
+     assignments = {
+         sample_id: _fold_of(sample_id, effective) for sample_id, _, _ in rows
+     }
+ 
+-    calibrator = fit_calibrator(
+-        method, [(score, label) for _, score, label in rows]
+-    )
+-    corrected = {
+-        sample_id: value
+-        for (sample_id, _, _), value in zip(
+-            rows, calibrator.transform([score for _, score, _ in rows])
+-        )
+-    }
+-    parameters = [calibrator.to_dict()]
++    # Fit a calibrator for each fold on the out-of-fold training data,
++    # then apply it to the test fold
++    corrected = {}
++    parameters = []
++    fold_calibrators = {}
++
++    for test_fold in range(effective):
++        # Collect training data: all samples NOT in this fold
++        train_data = [
++            (score, label)
++            for sample_id, score, label in rows
++            if assignments[sample_id] != test_fold
++        ]
++
++        # Fit calibrator on training data
++        calibrator = fit_calibrator(method, train_data)
++        fold_calibrators[test_fold] = calibrator
++        parameters.append(calibrator.to_dict())
++
++        # Apply to test fold
++        test_scores = [
++            score
++            for sample_id, score, label in rows
++            if assignments[sample_id] == test_fold
++        ]
++        test_sample_ids = [
++            sample_id
++            for sample_id, score, label in rows
++            if assignments[sample_id] == test_fold
++        ]
++
++        if test_scores:
++            corrected_scores = calibrator.transform(test_scores)
++            for sample_id, corrected_score in zip(test_sample_ids, corrected_scores):
++                corrected[sample_id] = corrected_score
+ 
+     corrected_predictions = [
+         prediction.model_copy(

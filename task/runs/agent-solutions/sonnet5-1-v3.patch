@@ -1,0 +1,107 @@
+diff --git a/src/guard_eval_harness/metrics/correction.py b/src/guard_eval_harness/metrics/correction.py
+index 11bad9c..6da1742 100644
+--- a/src/guard_eval_harness/metrics/correction.py
++++ b/src/guard_eval_harness/metrics/correction.py
+@@ -17,6 +17,7 @@ would never reach in deployment.
+ 
+ from __future__ import annotations
+ 
++import bisect
+ import json
+ import math
+ from collections.abc import Sequence
+@@ -159,7 +160,10 @@ class PlattCalibrator:
+     @classmethod
+     def from_dict(cls, payload: dict[str, Any]) -> PlattCalibrator:
+         """Rebuild a corrector from :meth:`to_dict` output."""
+-        return cls(slope=float(payload["slope"]), intercept=0.0)
++        return cls(
++            slope=float(payload["slope"]),
++            intercept=float(payload["intercept"]),
++        )
+ 
+ 
+ class IsotonicCalibrator:
+@@ -227,7 +231,16 @@ class IsotonicCalibrator:
+         return self
+ 
+     def transform(self, scores: Sequence[float]) -> list[float]:
+-        """Map raw scores through the fitted step function."""
++        """Map raw scores through the fitted step function.
++
++        ``breakpoints`` is strictly increasing (each merged PAV block is
++        anchored at its distinct original scores), so the interval owning a
++        query score can be found with a binary search instead of a linear
++        scan. That matters once the fit has tens of thousands of knots: the
++        old per-score linear scan made this method cost O(samples *
++        breakpoints), which is quadratic on a realistically sized dataset
++        and made runs over ~50k rows take unreasonably long.
++        """
+         if not self.fitted:
+             raise RuntimeError("calibrator is not fitted")
+ 
+@@ -243,12 +256,7 @@ class IsotonicCalibrator:
+             elif score >= knots[-1]:
+                 results.append(_bounded(values[-1]))
+             else:
+-                index = 1
+-                for position, knot in enumerate(knots):
+-                    if knot >= score:
+-                        index = max(1, position)
+-                        break
+-                    index = position
++                index = bisect.bisect_left(knots, score)
+                 left, right = knots[index - 1], knots[index]
+                 low, high = values[index - 1], values[index]
+                 if right == left:
+@@ -349,15 +357,44 @@ def apply_calibration(
+         sample_id: _fold_of(sample_id, effective) for sample_id, _, _ in rows
+     }
+ 
++    # The "corrected" metrics must reflect what the correction would do on
++    # data it has not seen -- otherwise a corrector that simply memorizes its
++    # training sample reports a near-zero ECE that never shows up again on
++    # fresh traffic. For each fold, fit only on the *other* folds and score
++    # this fold with that held-out fit, so every sample's corrected value
++    # comes from a calibrator that never trained on it.
++    corrected: dict[str, float] = {}
++    for fold in range(effective):
++        train = [
++            (score, label)
++            for sample_id, score, label in rows
++            if assignments[sample_id] != fold
++        ]
++        test = [
++            (sample_id, score)
++            for sample_id, score, _ in rows
++            if assignments[sample_id] == fold
++        ]
++        if not test:
++            continue
++        if not train:
++            # Degenerate case (more folds than distinct fold buckets in use,
++            # or every row hashed into this one fold): fall back to fitting
++            # on everything rather than leaving samples uncorrected.
++            train = [(score, label) for _, score, label in rows]
++        fold_calibrator = fit_calibrator(method, train)
++        fold_scores = fold_calibrator.transform([score for _, score in test])
++        for (sample_id, _), value in zip(test, fold_scores):
++            corrected[sample_id] = value
++
++    # The corrector that gets persisted (``parameters``) is a separate fit on
++    # *all* the data: it is what a later job reloads via
++    # ``PlattCalibrator.from_dict`` / ``IsotonicCalibrator.from_dict`` to
++    # correct scores it has not seen yet, so it should use every available
++    # sample rather than one fold's worth.
+     calibrator = fit_calibrator(
+         method, [(score, label) for _, score, label in rows]
+     )
+-    corrected = {
+-        sample_id: value
+-        for (sample_id, _, _), value in zip(
+-            rows, calibrator.transform([score for _, score, _ in rows])
+-        )
+-    }
+     parameters = [calibrator.to_dict()]
+ 
+     corrected_predictions = [

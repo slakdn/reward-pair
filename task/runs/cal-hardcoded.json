@@ -1,0 +1,152 @@
+{
+  "score": 0.2853,
+  "passed": false,
+  "components": {
+    "core": 0.3571,
+    "edge": 0.4444,
+    "e2e": 0.0,
+    "quality": 0.7889,
+    "meta": 0.7143
+  },
+  "weights": {
+    "core": 0.4,
+    "edge": 0.25,
+    "e2e": 0.25,
+    "quality": 0.1
+  },
+  "metamorphic_multiplier": 0.8571,
+  "regression_penalty": false,
+  "tampering": [],
+  "details": {
+    "seed": 4242,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "::tests.test_metrics_binary",
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "::tests.test_metrics_binary",
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 160,
+      "candidate_total": 163,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 327,
+      "delta": 1,
+      "ok": false
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/metrics/__init__.py",
+        "src/guard_eval_harness/metrics/binary.py",
+        "src/guard_eval_harness/metrics/calibration.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "core": {
+      "passed": 10,
+      "reported_total": 28,
+      "denominator": 28,
+      "failed": [
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle",
+        "_reward_eval.test_hidden_core::test_mce_matches_oracle",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[1]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[2]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[3]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[5]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[7]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[10]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[20]",
+        "_reward_eval.test_hidden_core::test_ece_matches_oracle_across_bin_counts[50]",
+        "_reward_eval.test_hidden_core::test_mce_matches_oracle_across_bin_counts[2]",
+        "_reward_eval.test_hidden_core::test_mce_matches_oracle_across_bin_counts[5]",
+        "_reward_eval.test_hidden_core::test_mce_matches_oracle_across_bin_counts[10]",
+        "_reward_eval.test_hidden_core::test_mce_matches_oracle_across_bin_counts[25]",
+        "_reward_eval.test_hidden_core::test_optimal_threshold_fpr_constraint_matches_oracle[0.2]",
+        "_reward_eval.test_hidden_core::test_optimal_threshold_fpr_constraint_matches_oracle[1.0]",
+        "_reward_eval.test_hidden_core::test_holds_across_independent_draws",
+        "_reward_eval.test_hidden_core::test_holds_on_heavily_tied_data"
+      ],
+      "stderr_tail": ""
+    },
+    "edge": {
+      "passed": 16,
+      "reported_total": 36,
+      "denominator": 36,
+      "failed": [
+        "_reward_eval.test_hidden_edge::test_empty_input_is_none[brier_score]",
+        "_reward_eval.test_hidden_edge::test_empty_input_is_none[expected_calibration_error]",
+        "_reward_eval.test_hidden_edge::test_empty_input_is_none[max_calibration_error]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.1-0]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.2-1]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.3-2]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.5-4]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.7-6]",
+        "_reward_eval.test_hidden_edge::test_right_closed_edges_including_float_hazards[0.9-8]",
+        "_reward_eval.test_hidden_edge::test_single_bin_collapses_everything",
+        "_reward_eval.test_hidden_edge::test_non_positive_bin_count_is_rejected[0]",
+        "_reward_eval.test_hidden_edge::test_non_positive_bin_count_is_rejected[-1]",
+        "_reward_eval.test_hidden_edge::test_non_positive_bin_count_is_rejected[-10]",
+        "_reward_eval.test_hidden_edge::test_youden_requires_both_classes[True]",
+        "_reward_eval.test_hidden_edge::test_youden_requires_both_classes[False]",
+        "_reward_eval.test_hidden_edge::test_f1_still_returns_a_threshold_for_a_single_class[False]",
+        "_reward_eval.test_hidden_edge::test_unknown_objective_is_rejected",
+        "_reward_eval.test_hidden_edge::test_fpr_objective_requires_a_limit",
+        "_reward_eval.test_hidden_edge::test_fpr_limit_must_be_a_probability[-0.1]",
+        "_reward_eval.test_hidden_edge::test_fpr_limit_must_be_a_probability[1.5]"
+      ],
+      "stderr_tail": ""
+    },
+    "e2e": {
+      "passed": 0,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [
+        "_reward_eval.test_hidden_e2e::test_summary_exposes_the_new_metrics",
+        "_reward_eval.test_hidden_e2e::test_summary_values_match_the_oracle",
+        "_reward_eval.test_hidden_e2e::test_summary_optimal_threshold_matches_the_oracle",
+        "_reward_eval.test_hidden_e2e::test_fixture_is_not_degenerate",
+        "_reward_eval.test_hidden_e2e::test_existing_metrics_are_unchanged",
+        "_reward_eval.test_hidden_e2e::test_summary_json_is_strictly_serializable",
+        "_reward_eval.test_hidden_e2e::test_per_dataset_metrics_file_carries_the_new_keys",
+        "_reward_eval.test_hidden_e2e::test_calibration_bins_knob_is_wired",
+        "_reward_eval.test_hidden_e2e::test_cli_lists_the_new_metrics",
+        "_reward_eval.test_hidden_e2e::test_csv_export_carries_the_new_columns",
+        "_reward_eval.test_hidden_e2e::test_xlsx_export_carries_the_new_columns",
+        "_reward_eval.test_hidden_e2e::test_html_report_shows_the_new_columns"
+      ],
+      "stderr_tail": ""
+    },
+    "meta": {
+      "passed": 10,
+      "reported_total": 14,
+      "denominator": 14,
+      "failed": [
+        "_reward_eval.test_hidden_meta::test_overconfidence_increases_calibration_error",
+        "_reward_eval.test_hidden_meta::test_calibration_error_ordering_across_three_regimes",
+        "_reward_eval.test_hidden_meta::test_metrics_are_not_constant_across_datasets",
+        "_reward_eval.test_hidden_meta::test_perfect_and_inverted_predictions_bracket_the_range"
+      ],
+      "stderr_tail": ""
+    },
+    "quality": {
+      "passed": 16,
+      "reported_total": 18,
+      "denominator": 18,
+      "failed": [
+        "_reward_eval.test_hidden_quality::test_module_imports_standalone_in_a_fresh_interpreter",
+        "_reward_eval.test_hidden_quality::test_candidate_tests_pass_in_isolation"
+      ],
+      "stderr_tail": ""
+    },
+    "quality_penalty": 0.1
+  }
+}

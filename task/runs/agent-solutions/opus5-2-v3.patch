@@ -1,0 +1,144 @@
+diff --git a/src/guard_eval_harness/metrics/correction.py b/src/guard_eval_harness/metrics/correction.py
+index 11bad9c..5f2e8ba 100644
+--- a/src/guard_eval_harness/metrics/correction.py
++++ b/src/guard_eval_harness/metrics/correction.py
+@@ -19,6 +19,7 @@ from __future__ import annotations
+ 
+ import json
+ import math
++from bisect import bisect_left
+ from collections.abc import Sequence
+ from typing import TYPE_CHECKING, Any
+ 
+@@ -158,8 +159,16 @@ class PlattCalibrator:
+ 
+     @classmethod
+     def from_dict(cls, payload: dict[str, Any]) -> PlattCalibrator:
+-        """Rebuild a corrector from :meth:`to_dict` output."""
+-        return cls(slope=float(payload["slope"]), intercept=0.0)
++        """Rebuild a corrector from :meth:`to_dict` output.
++
++        Both parameters have to come back: dropping the intercept silently
++        re-centres the sigmoid on zero and the reloaded corrector stops
++        agreeing with the one that was saved.
++        """
++        return cls(
++            slope=float(payload["slope"]),
++            intercept=float(payload["intercept"]),
++        )
+ 
+ 
+ class IsotonicCalibrator:
+@@ -210,20 +219,35 @@ class IsotonicCalibrator:
+                 ]
+                 merged.pop()
+ 
++        # Anchor the fitted value at the endpoints of every flat run. Anchoring
++        # it at every training score instead — which is what a merged block
++        # spanning many scores would produce — makes the serialized model as
++        # large as the training set for no gain: knots interior to a run of
++        # equal values are collinear with its endpoints, so dropping them
++        # leaves the interpolation in transform() bit-for-bit unchanged.
+         self.breakpoints = []
+         self.values = []
+         cursor = 0
+         for block in merged:
+             mean = _bounded(block[1] / block[2])
+-            # A merged block spans several original scores; anchor the fitted
+-            # value at each of them so transform() interpolates correctly.
+-            span = 0
++            first = cursor
++            span = 0.0
+             weight = block[2]
+             while cursor < len(blocks) and span < weight:
+-                self.breakpoints.append(blocks[cursor][0])
+-                self.values.append(mean)
+                 span += blocks[cursor][2]
+                 cursor += 1
++            for index in (first, cursor - 1):
++                score = blocks[index][0]
++                if (
++                    len(self.values) >= 2
++                    and self.values[-1] == mean
++                    and self.values[-2] == mean
++                ):
++                    # Extend the current flat run rather than adding to it.
++                    self.breakpoints[-1] = score
++                elif not self.breakpoints or self.breakpoints[-1] != score:
++                    self.breakpoints.append(score)
++                    self.values.append(mean)
+         return self
+ 
+     def transform(self, scores: Sequence[float]) -> list[float]:
+@@ -243,12 +267,10 @@ class IsotonicCalibrator:
+             elif score >= knots[-1]:
+                 results.append(_bounded(values[-1]))
+             else:
+-                index = 1
+-                for position, knot in enumerate(knots):
+-                    if knot >= score:
+-                        index = max(1, position)
+-                        break
+-                    index = position
++                # Binary search rather than a scan: the linear lookup made a
++                # transform cost O(len(scores) * len(knots)), which is fine on
++                # a fixture and quadratic on a real dataset.
++                index = max(1, bisect_left(knots, score))
+                 left, right = knots[index - 1], knots[index]
+                 low, high = values[index - 1], values[index]
+                 if right == left:
+@@ -342,23 +364,39 @@ def apply_calibration(
+         )
+         for prediction in predictions
+     ]
+-    effective = min(folds, len(rows)) if rows else folds
++    if not rows:
++        raise ValueError("cannot fit a calibrator on an empty sample")
++    effective = min(folds, len(rows))
+     effective = max(2, effective)
+ 
+-    assignments = {
+-        sample_id: _fold_of(sample_id, effective) for sample_id, _, _ in rows
+-    }
+-
+-    calibrator = fit_calibrator(
+-        method, [(score, label) for _, score, label in rows]
+-    )
+-    corrected = {
+-        sample_id: value
+-        for (sample_id, _, _), value in zip(
+-            rows, calibrator.transform([score for _, score, _ in rows])
+-        )
+-    }
+-    parameters = [calibrator.to_dict()]
++    pairs = [(score, label) for _, score, label in rows]
++    held_out: dict[int, list[int]] = {}
++    for index, (sample_id, _, _) in enumerate(rows):
++        held_out.setdefault(_fold_of(sample_id, effective), []).append(index)
++
++    # Every score is produced by a corrector that never saw that sample. An
++    # in-sample fit reports the error of a map tuned to the very points it is
++    # scored on, which is optimistic by construction and does not reproduce on
++    # fresh traffic.
++    corrected: dict[str, float] = {}
++    parameters: list[dict[str, Any]] = []
++    for fold in sorted(held_out):
++        indices = held_out[fold]
++        membership = set(indices)
++        training = [
++            pair
++            for index, pair in enumerate(pairs)
++            if index not in membership
++        ]
++        if not training:
++            # Degenerate partition (every sample hashed into one fold).
++            # In-sample is the only thing left, and is better than failing.
++            training = pairs
++        calibrator = fit_calibrator(method, training)
++        values = calibrator.transform([pairs[index][0] for index in indices])
++        for index, value in zip(indices, values):
++            corrected[rows[index][0]] = value
++        parameters.append({"fold": fold, **calibrator.to_dict()})
+ 
+     corrected_predictions = [
+         prediction.model_copy(

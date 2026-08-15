@@ -1,0 +1,96 @@
+{
+  "score": 1.0,
+  "passed": true,
+  "components": {
+    "core": 1.0,
+    "edge": 1.0,
+    "e2e": 1.0,
+    "quality": 1.0,
+    "meta": 1.0
+  },
+  "weights": {
+    "core": 0.4,
+    "edge": 0.25,
+    "e2e": 0.25,
+    "quality": 0.1
+  },
+  "metamorphic_multiplier": 1.0,
+  "regression_penalty": false,
+  "tampering": [],
+  "details": {
+    "seed": 4242,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "::tests.test_metrics_binary",
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 162,
+      "candidate_total": 164,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "delta": 0,
+      "ok": true
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/cli/main.py",
+        "src/guard_eval_harness/config/loading.py",
+        "src/guard_eval_harness/config/models.py",
+        "src/guard_eval_harness/execution/runner.py",
+        "src/guard_eval_harness/exports/summary.py",
+        "src/guard_eval_harness/metrics/__init__.py",
+        "src/guard_eval_harness/metrics/binary.py",
+        "src/guard_eval_harness/metrics/calibration.py",
+        "src/guard_eval_harness/reports/summary.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "core": {
+      "passed": 28,
+      "reported_total": 28,
+      "denominator": 28,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "edge": {
+      "passed": 36,
+      "reported_total": 36,
+      "denominator": 36,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "e2e": {
+      "passed": 12,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "meta": {
+      "passed": 14,
+      "reported_total": 14,
+      "denominator": 14,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "quality": {
+      "passed": 18,
+      "reported_total": 18,
+      "denominator": 18,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "quality_penalty": 0.0
+  }
+}

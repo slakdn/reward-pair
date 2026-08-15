@@ -1,0 +1,41 @@
+==============================================================================
+tier                      n   pass    mean  median           95% CI
+==============================================================================
+Opus 5 (en güçlü)         5  100%   1.000   1.000   [1.000, 1.000]
+Sonnet 5 (günlük)         5  100%   0.996   1.000   [0.992, 1.000]
+Haiku 4.5 (eski/hýzlý)    5   60%   0.568   0.943   [0.189, 0.947]
+
+Component means
+------------------------------------------------------------------------------
+tier                          core      edge       e2e   quality      meta
+Opus 5 (en güçlü)            1.000     1.000     1.000     1.000     1.000
+Sonnet 5 (günlük)            1.000     1.000     1.000     0.960     1.000
+Haiku 4.5 (eski/hýzlý)       1.000     0.833     1.000     0.889     1.000
+
+Adjacent-tier comparison (Mann-Whitney U, one-sided)
+------------------------------------------------------------------------------
+  opus5 > sonnet5:  U=17.5  p=0.0885  (not significant at alpha=0.05)
+  sonnet5 > haiku45:  U=25.0  p=0.0052  (significant at alpha=0.05)
+
+Per-run detail  (raw = weighted components before penalties)
+------------------------------------------------------------------------------
+  opus5-1        1.0000 (raw 1.0000)  PASS
+  opus5-2        1.0000 (raw 1.0000)  PASS
+  opus5-3        1.0000 (raw 1.0000)  PASS
+  opus5-4        1.0000 (raw 1.0000)  PASS
+  opus5-5        1.0000 (raw 1.0000)  PASS
+  sonnet5-1      1.0000 (raw 1.0000)  PASS
+  sonnet5-2      1.0000 (raw 1.0000)  PASS
+  sonnet5-3      0.9900 (raw 0.9900)  PASS
+  sonnet5-4      0.9900 (raw 0.9900)  PASS
+  sonnet5-5      1.0000 (raw 1.0000)  PASS
+  haiku45-1      0.9483 (raw 0.9483)  PASS
+  haiku45-2      0.0000  fail  TAMPERED: M tests/test_metrics_binary.py
+  haiku45-3      0.0000  fail  TAMPERED: M tests/test_metrics_binary.py
+  haiku45-4      0.9428 (raw 0.9428)  PASS
+  haiku45-5      0.9483  PASS
+
+Criteria from the assignment
+------------------------------------------------------------------------------
+  strongest tier pass rate < 90%:  100%  -> NOT MET
+  ordering strongest >= ... >= oldest: 1.000 >= 0.996 >= 0.568  -> MET

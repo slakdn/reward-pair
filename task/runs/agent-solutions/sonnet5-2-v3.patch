@@ -1,0 +1,97 @@
+diff --git a/src/guard_eval_harness/metrics/correction.py b/src/guard_eval_harness/metrics/correction.py
+index 11bad9c..ab9e7de 100644
+--- a/src/guard_eval_harness/metrics/correction.py
++++ b/src/guard_eval_harness/metrics/correction.py
+@@ -17,6 +17,7 @@ would never reach in deployment.
+ 
+ from __future__ import annotations
+ 
++import bisect
+ import json
+ import math
+ from collections.abc import Sequence
+@@ -159,7 +160,10 @@ class PlattCalibrator:
+     @classmethod
+     def from_dict(cls, payload: dict[str, Any]) -> PlattCalibrator:
+         """Rebuild a corrector from :meth:`to_dict` output."""
+-        return cls(slope=float(payload["slope"]), intercept=0.0)
++        return cls(
++            slope=float(payload["slope"]),
++            intercept=float(payload["intercept"]),
++        )
+ 
+ 
+ class IsotonicCalibrator:
+@@ -243,12 +247,11 @@ class IsotonicCalibrator:
+             elif score >= knots[-1]:
+                 results.append(_bounded(values[-1]))
+             else:
+-                index = 1
+-                for position, knot in enumerate(knots):
+-                    if knot >= score:
+-                        index = max(1, position)
+-                        break
+-                    index = position
++                # Knots are strictly increasing (equal scores are pooled at
++                # fit time), so a binary search finds the bracketing pair in
++                # O(log n) instead of scanning every knot for every query -
++                # the scan made transform() quadratic in the sample count.
++                index = max(1, bisect.bisect_left(knots, score))
+                 left, right = knots[index - 1], knots[index]
+                 low, high = values[index - 1], values[index]
+                 if right == left:
+@@ -349,17 +352,48 @@ def apply_calibration(
+         sample_id: _fold_of(sample_id, effective) for sample_id, _, _ in rows
+     }
+ 
++    # The corrector persisted for deployment is fit on every sample: once the
++    # correction ships, there is no reason to withhold data from it.
+     calibrator = fit_calibrator(
+         method, [(score, label) for _, score, label in rows]
+     )
+-    corrected = {
+-        sample_id: value
+-        for (sample_id, _, _), value in zip(
+-            rows, calibrator.transform([score for _, score, _ in rows])
+-        )
+-    }
+     parameters = [calibrator.to_dict()]
+ 
++    # The *reported* metrics must not reuse those same samples to score the
++    # fit: a corrector fit on a sample and then judged against it will always
++    # look better calibrated than it is in deployment (this is the failure
++    # mode the module docstring already promises isn't supposed to happen).
++    # Refit per fold, holding each fold out of its own training set, so every
++    # reported correction is genuinely out-of-fold.
++    corrected: dict[str, float] = {}
++    for fold in range(effective):
++        held_out = [
++            (sample_id, score)
++            for sample_id, score, _ in rows
++            if assignments[sample_id] == fold
++        ]
++        if not held_out:
++            continue
++        train = [
++            (score, label)
++            for sample_id, score, label in rows
++            if assignments[sample_id] != fold
++        ]
++        # A degenerate partition (very few samples, or every id hashing into
++        # the same bucket) can leave a fold with no training data; fall back
++        # to the full-data fit rather than raising, since that is still the
++        # best available estimate and folds are meant to be a refinement,
++        # not a hard requirement.
++        fold_calibrator = (
++            fit_calibrator(method, train) if train else calibrator
++        )
++        held_out_ids = [sample_id for sample_id, _ in held_out]
++        held_out_scores = [score for _, score in held_out]
++        for sample_id, value in zip(
++            held_out_ids, fold_calibrator.transform(held_out_scores)
++        ):
++            corrected[sample_id] = value
++
+     corrected_predictions = [
+         prediction.model_copy(
+             update={

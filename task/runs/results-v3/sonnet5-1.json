@@ -1,0 +1,72 @@
+{
+  "score": 1.0,
+  "score_before_penalties": 1.0,
+  "passed": true,
+  "components": {
+    "symptoms": 1.0,
+    "contract": 1.0,
+    "quality": 1.0
+  },
+  "weights": {
+    "symptoms": 0.5,
+    "contract": 0.3,
+    "quality": 0.2
+  },
+  "regression_penalty": false,
+  "leakage_gate": false,
+  "leaked_checks": [],
+  "tampering": [],
+  "details": {
+    "seed": 20260813,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "tests.test_benchmark_presets.BenchmarkPresetTest::test_run_preset_skip_existing_resolves_tilde_and_env_vars",
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 193,
+      "candidate_total": 195,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "delta": 0,
+      "ok": true
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/metrics/correction.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "symptoms": {
+      "passed": 12,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "contract": {
+      "passed": 25,
+      "reported_total": 25,
+      "denominator": 25,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "quality": {
+      "passed": 11,
+      "reported_total": 11,
+      "denominator": 11,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "quality_penalty": 0.0
+  }
+}

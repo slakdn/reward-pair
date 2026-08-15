@@ -1,0 +1,22 @@
+# Per-run working copies: 15 checkouts, each with its own virtualenv (~7.5 GB).
+# The evidence that matters is preserved as scores in task/runs/results*/ and
+# as diffs in task/runs/agent-solutions/.
+task/runs/candidates/
+
+# The pristine upstream clone; it is just guard-eval-harness @ f0c8575.
+guard-eval-harness/
+
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.bak
+.claude

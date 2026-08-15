@@ -1,0 +1,32 @@
+# Environment for running the evaluator and the analysis scripts.
+#
+#   python -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+#
+# The candidate repository under test installs its own dependencies from its
+# pyproject.toml; setup_candidates.py does that per run.
+
+# --- the harness under test (installed editable per candidate) -------------
+datasets>=2.18
+httpx>=0.27
+pydantic>=2.8
+PyYAML>=6.0
+tqdm>=4.66
+
+# --- report/export extras the e2e checks exercise --------------------------
+jinja2>=3.1.6
+pandas>=2.2
+
+# --- the evaluator's independent oracle ------------------------------------
+# Deliberately absent from the harness's own dependencies; the reward checks
+# that no candidate imports these under src/.
+numpy>=1.26
+scikit-learn>=1.4
+scipy>=1.11
+
+# --- tooling ---------------------------------------------------------------
+pytest>=8.2
+# Pinned so the ruff baseline/candidate comparison is stable: the repository
+# does not lint clean under recent ruff, so the bar is the delta, which only
+# means anything if both sides run the same version.
+ruff==0.16.2

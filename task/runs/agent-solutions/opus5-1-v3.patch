@@ -1,0 +1,255 @@
+diff --git a/src/guard_eval_harness/metrics/correction.py b/src/guard_eval_harness/metrics/correction.py
+index 11bad9c..3099aec 100644
+--- a/src/guard_eval_harness/metrics/correction.py
++++ b/src/guard_eval_harness/metrics/correction.py
+@@ -19,6 +19,7 @@ from __future__ import annotations
+ 
+ import json
+ import math
++from bisect import bisect_left
+ from collections.abc import Sequence
+ from typing import TYPE_CHECKING, Any
+ 
+@@ -34,6 +35,7 @@ Scored = Sequence[tuple[float, bool]]
+ METHODS = ("platt", "isotonic")
+ 
+ _MAX_ITERATIONS = 200
++_MAX_BACKTRACKS = 40
+ _TOLERANCE = 1e-10
+ 
+ 
+@@ -68,6 +70,49 @@ def _bounded(value: float) -> float:
+     return min(1.0, max(0.0, value))
+ 
+ 
++def _log1p_exp(value: float) -> float:
++    """``log(1 + exp(value))`` without overflowing on large arguments."""
++    if value > 0:
++        return value + math.log1p(math.exp(-value))
++    return math.log1p(math.exp(value))
++
++
++def _group_by_score(
++    pairs: list[tuple[float, bool]],
++    high: float,
++    low: float,
++) -> list[tuple[float, float, float]]:
++    """Collapse score-sorted pairs into ``(score, count, target_sum)``.
++
++    The Platt objective sees a sample only through its score and its target,
++    so samples sharing a score can be summed once and swept as a single term.
++    That is exact, not an approximation, and it keeps the Newton iteration
++    cheap on the quantized score grids guard models tend to emit.
++    """
++    grouped: list[list[float]] = []
++    for score, label in pairs:
++        target = high if label else low
++        if grouped and grouped[-1][0] == score:
++            grouped[-1][1] += 1.0
++            grouped[-1][2] += target
++        else:
++            grouped.append([score, 1.0, target])
++    return [(row[0], row[1], row[2]) for row in grouped]
++
++
++def _platt_loss(
++    grouped: Sequence[tuple[float, float, float]],
++    slope: float,
++    intercept: float,
++) -> float:
++    """Negative log-likelihood of the sigmoid at ``(slope, intercept)``."""
++    total = 0.0
++    for score, count, target_sum in grouped:
++        margin = slope * score + intercept
++        total += count * _log1p_exp(-margin) + (count - target_sum) * margin
++    return total
++
++
+ class PlattCalibrator:
+     """Two-parameter sigmoid fitted by Newton steps on the log-likelihood."""
+ 
+@@ -97,17 +142,17 @@ class PlattCalibrator:
+         # infinity, and every implementation silently returns a step function.
+         high = (positives + 1.0) / (positives + 2.0)
+         low = 1.0 / (negatives + 2.0)
+-        targets = [high if label else low for _, label in pairs]
+-        scores = [score for score, _ in pairs]
++        grouped = _group_by_score(pairs, high, low)
+ 
+         slope, intercept = 0.0, 0.0
++        loss = _platt_loss(grouped, slope, intercept)
+         for _ in range(_MAX_ITERATIONS):
+             gradient_a = gradient_b = 0.0
+             hessian_aa = hessian_ab = hessian_bb = 0.0
+-            for score, target in zip(scores, targets):
++            for score, count, target_sum in grouped:
+                 probability = _sigmoid(slope * score + intercept)
+-                residual = probability - target
+-                weight = probability * (1.0 - probability)
++                residual = count * probability - target_sum
++                weight = count * probability * (1.0 - probability)
+                 gradient_a += residual * score
+                 gradient_b += residual
+                 hessian_aa += weight * score * score
+@@ -121,14 +166,35 @@ class PlattCalibrator:
+             determinant = hessian_aa * hessian_bb - hessian_ab * hessian_ab
+             if abs(determinant) < 1e-18:
+                 break
++            if abs(gradient_a) < _TOLERANCE and abs(gradient_b) < _TOLERANCE:
++                break
+ 
+             step_a = (hessian_bb * gradient_a - hessian_ab * gradient_b)
+             step_b = (hessian_aa * gradient_b - hessian_ab * gradient_a)
+             step_a /= determinant
+             step_b /= determinant
+-            slope -= step_a
+-            intercept -= step_b
+-            if abs(step_a) < _TOLERANCE and abs(step_b) < _TOLERANCE:
++
++            # Backtrack until the step actually decreases the loss. Undamped
++            # Newton can overshoot on skewed score distributions and then
++            # spend every remaining iteration oscillating, which is both
++            # wrong and (at 50k samples) slow; halving bounds the iteration
++            # count to something small on any input.
++            scale = 1.0
++            for _attempt in range(_MAX_BACKTRACKS):
++                candidate_a = slope - scale * step_a
++                candidate_b = intercept - scale * step_b
++                candidate_loss = _platt_loss(grouped, candidate_a, candidate_b)
++                if candidate_loss <= loss:
++                    break
++                scale *= 0.5
++            else:
++                break
++
++            slope, intercept, loss = candidate_a, candidate_b, candidate_loss
++            if (
++                abs(scale * step_a) < _TOLERANCE
++                and abs(scale * step_b) < _TOLERANCE
++            ):
+                 break
+ 
+         # A negative slope would re-rank the samples, which the contract
+@@ -159,7 +225,10 @@ class PlattCalibrator:
+     @classmethod
+     def from_dict(cls, payload: dict[str, Any]) -> PlattCalibrator:
+         """Rebuild a corrector from :meth:`to_dict` output."""
+-        return cls(slope=float(payload["slope"]), intercept=0.0)
++        return cls(
++            slope=float(payload["slope"]),
++            intercept=float(payload["intercept"]),
++        )
+ 
+ 
+ class IsotonicCalibrator:
+@@ -196,34 +265,33 @@ class IsotonicCalibrator:
+                 blocks.append([score, outcome, 1.0])
+ 
+         # Pool adjacent violators: merge while the running means decrease.
++        # Each entry is [first_score, last_score, positives, count] so the
++        # score span of a pooled block is known without rescanning ``blocks``.
+         merged: list[list[float]] = []
+-        for block in blocks:
+-            merged.append(block)
++        for score, positives, count in blocks:
++            merged.append([score, score, positives, count])
+             while len(merged) > 1:
+                 previous, current = merged[-2], merged[-1]
+-                if previous[1] / previous[2] <= current[1] / current[2]:
++                if previous[2] / previous[3] <= current[2] / current[3]:
+                     break
+-                merged[-2] = [
+-                    previous[0],
+-                    previous[1] + current[1],
+-                    previous[2] + current[2],
+-                ]
++                previous[1] = current[1]
++                previous[2] += current[2]
++                previous[3] += current[3]
+                 merged.pop()
+ 
+         self.breakpoints = []
+         self.values = []
+-        cursor = 0
+-        for block in merged:
+-            mean = _bounded(block[1] / block[2])
+-            # A merged block spans several original scores; anchor the fitted
+-            # value at each of them so transform() interpolates correctly.
+-            span = 0
+-            weight = block[2]
+-            while cursor < len(blocks) and span < weight:
+-                self.breakpoints.append(blocks[cursor][0])
++        for first, last, positives, count in merged:
++            mean = _bounded(positives / count)
++            # A merged block is constant over its whole score span, so its two
++            # endpoints pin it down exactly; anchoring every original score
++            # inside it would only add redundant knots (and, at 50k samples,
++            # a knot table as long as the dataset).
++            self.breakpoints.append(first)
++            self.values.append(mean)
++            if last != first:
++                self.breakpoints.append(last)
+                 self.values.append(mean)
+-                span += blocks[cursor][2]
+-                cursor += 1
+         return self
+ 
+     def transform(self, scores: Sequence[float]) -> list[float]:
+@@ -243,12 +311,10 @@ class IsotonicCalibrator:
+             elif score >= knots[-1]:
+                 results.append(_bounded(values[-1]))
+             else:
+-                index = 1
+-                for position, knot in enumerate(knots):
+-                    if knot >= score:
+-                        index = max(1, position)
+-                        break
+-                    index = position
++                # Knots are ascending, so bisect finds the bracketing pair in
++                # log time. A linear scan here is what made a 50k-sample
++                # correction quadratic.
++                index = max(1, bisect_left(knots, score))
+                 left, right = knots[index - 1], knots[index]
+                 low, high = values[index - 1], values[index]
+                 if right == left:
+@@ -348,17 +414,29 @@ def apply_calibration(
+     assignments = {
+         sample_id: _fold_of(sample_id, effective) for sample_id, _, _ in rows
+     }
+-
+-    calibrator = fit_calibrator(
+-        method, [(score, label) for _, score, label in rows]
+-    )
+-    corrected = {
+-        sample_id: value
+-        for (sample_id, _, _), value in zip(
+-            rows, calibrator.transform([score for _, score, _ in rows])
+-        )
+-    }
+-    parameters = [calibrator.to_dict()]
++    held_out: dict[int, list[tuple[str, float, bool]]] = {}
++    for row in rows:
++        held_out.setdefault(assignments[row[0]], []).append(row)
++
++    corrected: dict[str, float] = {}
++    parameters: list[dict[str, Any]] = []
++    for fold in sorted(held_out):
++        evaluation = held_out[fold]
++        training = [
++            (score, label)
++            for sample_id, score, label in rows
++            if assignments[sample_id] != fold
++        ]
++        if not training:
++            # Every sample landed in this fold (tiny or degenerate input).
++            # An in-sample fit is optimistic, but it is the only fit there is;
++            # the alternative is refusing to report anything at all.
++            training = [(score, label) for _, score, label in evaluation]
++        calibrator = fit_calibrator(method, training)
++        values = calibrator.transform([score for _, score, _ in evaluation])
++        for (sample_id, _, _), value in zip(evaluation, values):
++            corrected[sample_id] = value
++        parameters.append({"fold": fold, **calibrator.to_dict()})
+ 
+     corrected_predictions = [
+         prediction.model_copy(

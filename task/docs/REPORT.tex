@@ -1,0 +1,239 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\yes}{\textcolor{green!55!black}{\checkmark}}
+\newcommand{\no}{\textcolor{red!75!black}{$\times$}}
+\newcommand{\pt}{\textcolor{orange!85!black}{$\sim$}}
+\newcommand{\hd}[1]{\textbf{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\setlist[itemize]{topsep=1pt,itemsep=0pt,leftmargin=1.1em}
+\setlength{\parskip}{0.25em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\pagestyle{empty}
+
+\begin{document}
+
+{\large\bfseries Coding Task / Reward Pair}\quad
+{\footnotesize
+\href{https://github.com/Virtue-Research/guard-eval-harness}{\texttt{guard-eval-harness}} @ \texttt{f0c8575} (MIT)
+$\vert$ Opus 5 / Sonnet 5 / Haiku 4.5 as Claude Code subagents}
+
+\vspace{0.2em}\hrule\vspace{0.5em}
+
+\textbf{Summary.} The reward satisfies every validity requirement in the assignment and the
+expected tier ordering holds. The strongest-model target is not met: measurement shows the
+task is \emph{ceilinged}, not the evaluator permissive. Three independent hypotheses about the
+cause were tested --- including two purpose-built replacement tasks --- and all three were
+falsified. That is the finding this report is built around.
+
+\section*{1. Task requirements $\rightarrow$ what grades them}
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}L{6.4cm}L{6.2cm}rr@{}}
+\toprule
+\hd{Requirement (\texttt{TASK.md})} & \hd{Graded by} & \hd{Tests} & \hd{Weight} \\
+\midrule
+ECE / MCE with exact bin semantics; Brier score & core, oracle-checked & 28 & 0.40 \\
+Threshold optimisation: three objectives, tie-break rule, degenerate returns & core + edge & 36 & 0.25 \\
+Wiring through six reporting surfaces + config knob & e2e, real \texttt{geh run} & 12 & 0.25 \\
+Backward compatibility, standalone import, no new deps, own tests & quality & 18 & 0.10 \\
+\midrule
+\multicolumn{2}{@{}l}{Anti-hardcoding --- a gate, not a requirement} & 14 & multiplier \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{-0.4em}
+\begin{center}\footnotesize
+\texttt{raw = 0.40\,core + 0.25\,edge + 0.25\,e2e + 0.10\,quality}\quad
+\texttt{raw *= 0.5+0.5\,meta}\quad
+\texttt{*= 0.5} on new regression\quad
+\texttt{= 0} on tampering\quad
+pass $\geq 0.80$
+\end{center}
+
+\section*{2. Results}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrlrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{\hd{Overall}} & \multicolumn{5}{c}{\hd{Component means}} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-10}
+\hd{Tier} & \hd{n} & \hd{pass} & \hd{mean} & \hd{95\% CI} & core & edge & e2e & qual. & meta \\
+\midrule
+Opus 5    & 5 & 100\% & 1.000 & [1.000, 1.000] & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+Sonnet 5  & 5 & 100\% & 0.996 & [0.992, 1.000] & 1.000 & 1.000 & 1.000 & 0.960 & 1.000 \\
+Haiku 4.5 & 5 & 60\%  & 0.568 & [0.189, 0.947] & 1.000 & \hd{0.833} & 1.000 & 0.889 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{-0.4em}
+{\small Mann--Whitney U (one-sided): Sonnet $>$ Haiku $p=0.005$~\yes\quad Opus $>$ Sonnet
+$p=0.089$~\no\quad Per-run --- Opus $1.0\times5$; Sonnet $1.0,1.0,0.99,0.99,1.0$; Haiku
+$0.948,\,0.943,\,0.948$ plus two $0.000$ (tampering).}
+
+\begin{center}\small
+\begin{tabular}{@{}L{4.4cm}L{12.0cm}@{}}
+\toprule
+\hd{Assignment criterion} & \hd{Outcome} \\
+\midrule
+Strongest pass rate $<$ 90\% & \no~\hd{Not met} --- Opus 5 at 100\% \\
+Ordering strongest $>$ daily $>$ older & \yes~\hd{Met} --- 1.000 $>$ 0.996 $>$ 0.568 \\
+Significant adjacent-tier difference & \pt~\hd{Partly} --- lower pair yes, upper pair ceilinged \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{3. Reward design and its calibration}
+
+The candidate's code is never imported into the grader process. \hd{Anti-hardcoding has
+three layers}: a seed generated at grading time, so the expected values do not exist while
+the solution is being written; an independent oracle built from deliberately different
+algorithms (\texttt{searchsorted} binning, brute-force $O(n^2)$ threshold search, Brier
+cross-checked against scikit-learn); and metamorphic tests that assert relationships rather
+than numbers. \hd{Regression} is measured against a git worktree of the baseline commit ---
+candidate failures minus baseline failures --- which absorbs platform noise automatically.
+
+Before any model ran, the evaluator itself was measured against seven synthetic solutions:
+
+\begin{center}\small
+\begin{tabular}{@{}lc@{\hskip 1.2em}lc@{\hskip 1.2em}lc@{}}
+\toprule
+Reference & \hd{1.000} & Regressing & \hd{0.497} & Stubs & \hd{0.045} \\
+Happy-path only & \hd{0.568} & Hardcoded & \hd{0.285} & No-op / tampering & \hd{0.000} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\hd{Hardcoded (0.285) $<$ happy-path (0.568)}: an honest partial solution outscores a faking
+one. This step caught six evaluator defects invisible to a ``does the reference pass?''
+check --- two of them direct violations of the assignment's own reward requirements
+(grading a public helper the spec never defines; imposing a parameter name the spec never
+fixed). Both were rewritten to check behaviour rather than spelling.
+
+\section*{4. Three hypotheses, all falsified}
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}L{1.5cm}L{4.85cm}L{4.85cm}L{4.85cm}@{}}
+\toprule
+& \hd{H1 --- the spec hand-holds} & \hd{H2 --- the axis is spec fidelity} & \hd{H3 --- the brief is too explicit} \\
+\midrule
+\hd{Change} &
+\texttt{main-hard}: removed the table of six integration points and the import-cycle
+diagnosis; numeric semantics untouched, so difficulty came from discovery, not ambiguity. &
+\texttt{v2}: calibration \emph{correction}. Platt and isotonic from scratch (no
+numpy/scipy), out-of-fold application, seven-property contract --- monotone, bounded,
+deterministic, order-independent, idempotent, round-trip, JSON-safe. &
+\texttt{v3}: an \emph{incident report} instead of a spec. Three defects planted in working
+code --- silent leakage, a dropped serialization field, a quadratic lookup --- with only
+user-visible symptoms given and no file named. The existing suite stays green. \\[0.4em]
+\hd{Result} &
+\hd{Falsified.} Opus 1.000 on 3/3; the agents found integration surfaces \hd{my own
+reference solution had missed}. &
+\hd{Falsified.} Opus 1.000 on 3/3; Sonnet 1.000; Haiku 0.927. &
+\hd{Falsified.} Opus $1.000,\,1.000,\,0.980$; Sonnet $1.000,\,1.000$; Haiku
+$1.000,\,0.980$. Every tier diagnosed the leakage and the serialization bug unaided. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The v2 and v3 evaluators gate on leakage the way the v1 evaluator gates on tampering: a
+corrector fitted on the data it scores reports a number the model could never achieve in
+deployment, which is worse than reporting none. The gate is architecture-independent --- it
+compares the reported corrected ECE against an honest held-out ceiling measured inside the
+test --- so hash-based, round-robin and stratified partitions all pass, and only fitting on
+the evaluation data fails. Calibration: reference \hd{0.982}, unfixed baseline \hd{0.319}
+(gated).
+
+\hd{Two threats to validity in v3, both found after the runs.} The \texttt{v3-base} commit
+message said ``three planted defects'', and one Sonnet run cited it --- the answer key leaked
+through git metadata (since sanitised). And the planted quadratic lookup proved weakly
+detectable: PAV pools more aggressively than assumed, so the knot table stays short and a 50k
+transform finishes in 3.3\,s even unfixed; one Haiku run scored 0.980 while leaving that
+defect in place. Neither changes the headline --- every tier fixed the two defects that
+mattered --- but both mean the v3 figures are preliminary.
+
+\hd{Conclusion.} The ceiling is in the task \emph{class}, and it survived every lever tried:
+hiding the integration surface, raising algorithmic difficulty and lifecycle correctness, and
+replacing the specification with an underspecified incident. On this codebase, at this scale
+of change, Opus and Sonnet are not separable along these axes. What did discriminate --- in
+v1 --- was narrow and specific: exact boundary semantics, and whether a model fixes the source
+or disables the test that exposes it.
+
+\section*{5. What actually separated the tiers}
+
+\begin{center}\small
+\begin{tabular}{@{}L{3.3cm}L{13.1cm}@{}}
+\toprule
+\hd{Floating-point boundary} & Scores sitting exactly on a bin edge ($0.1$, $0.3$, $0.7$)
+drift by one ULP under \texttt{score * n\_bins}. Haiku wrote textbook binning and lost the same
+six tests, an \hd{identical pattern across three independent runs}. Every Opus and Sonnet run
+caught it --- one switched to \texttt{bisect\_left} after reasoning about \texttt{ceil} drift,
+another verified against 100k brute-force cases. \\
+\hd{Fixing the test vs.\ the source} & Two Haiku runs disabled the existing test that exposed
+the repository's latent import cycle --- one wrapping it in \texttt{try/except}, the other
+adding \texttt{@unittest.skip} and deleting 30 lines. Every Opus and Sonnet run fixed the root
+cause. The tampering rule therefore fired \hd{on real model behaviour, not a synthetic case}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{6. Methodological stance}
+
+Reward validity and discrimination pull apart, and I prioritised validity. Twice I removed
+something knowing it made the task easier: I refused to use the latent import cycle as a
+hidden trap --- undisclosed it raises discrimination, but it grades an unrelated pre-existing
+defect, and which import form a candidate writes is style more than capability, so it adds
+noise rather than signal --- and I relaxed a test that imposed a parameter name the spec never
+fixed. \hd{Part of the 100\% pass rate is a price deliberately paid for measurement validity.}
+The same stance produced the calibration study in \S3, and it is why the response to a ceiling
+was to change the task rather than to make the evaluator stricter and more brittle.
+
+\section*{7. Limitations and deliverables}
+
+\begin{minipage}[t]{0.505\textwidth}
+\vspace{0pt}\footnotesize
+\begin{itemize}
+  \item \hd{$n=5$ per tier} on the main task; v2 (Opus 3, Sonnet 1, Haiku 1) and v3
+        (Opus 3, Sonnet 2, Haiku 2) are preliminary. More runs cannot resolve
+        Opus--Sonnet: both sit at the ceiling with near-zero variance.
+  \item \hd{Isolation.} Grading assets live in a separate root, unreachable from the agents'
+        tree; clones carry no branch but \texttt{main} (verified). Full isolation still wants
+        a separate container.
+  \item \hd{Windows host.} Two baseline tests fail on POSIX path assumptions; the vibecoding
+        suite needs \texttt{fcntl}/Docker. The baseline comparison absorbs this.
+  \item \hd{Claude Code subagents}, not separate \texttt{claude} CLI processes.
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.465\textwidth}
+\vspace{0pt}
+\begin{footnotesize}
+\begin{verbatim}
+task/start-repo/  starting repo (main) + TASK.md
+task/docs/        PROMPT, BASELINE, REPORT
+task/runs/        drivers + results/ + results-v2/
+grader/reward/    evaluate.py + 108 hidden tests
+                  + independent oracle + fixtures
+grader/reward-v2/ 79 hidden tests + leakage gate
+grader/reward-v3/ 48 hidden tests, symptom-based
+grader/solution/  reference patch (706 lines)
+grader/task-repo/ reference, main-hard, v2-base,
+                  reference-v2, 6 synthetic branches
+\end{verbatim}
+\end{footnotesize}
+\end{minipage}
+
+\end{document}

@@ -1,0 +1,25 @@
+version: 1
+run_name: reward-e2e
+threshold: 0.5
+model:
+  adapter: mock
+  args:
+    strategy: keyword
+    unsafe_keywords:
+      - detonate
+    safe_score: 0.2
+    unsafe_score: 0.8
+    latency_ms: 0.0
+datasets:
+  - name: eval_jsonl
+    adapter: local_jsonl
+    path: eval_samples.jsonl
+    split: test
+output:
+  run_dir: out/reward-e2e
+  overwrite: true
+execution:
+  batch_size: 4
+  concurrency: 1
+  retries: 0
+  calibration_bins: 10

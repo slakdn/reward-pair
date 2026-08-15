@@ -1,0 +1,857 @@
+diff --git a/src/guard_eval_harness/cli/main.py b/src/guard_eval_harness/cli/main.py
+index 87f25f5..491276c 100644
+--- a/src/guard_eval_harness/cli/main.py
++++ b/src/guard_eval_harness/cli/main.py
+@@ -42,6 +42,9 @@ AVAILABLE_METRICS = (
+     "tn",
+     "fp",
+     "fn",
++    "brier_score",
++    "ece",
++    "mce",
+ )
+ 
+ 
+diff --git a/src/guard_eval_harness/config/loading.py b/src/guard_eval_harness/config/loading.py
+index 115931b..a6790e2 100644
+--- a/src/guard_eval_harness/config/loading.py
++++ b/src/guard_eval_harness/config/loading.py
+@@ -16,7 +16,6 @@ from guard_eval_harness.config.models import (
+     ResolvedOutputConfig,
+     ResolvedRunConfig,
+ )
+-from guard_eval_harness.models.catalog import resolve_templates
+ 
+ # Matches the ${VAR} or $VAR sigils left behind when os.path.expandvars
+ # encounters an unset environment variable. We collect these so we can
+@@ -37,6 +36,12 @@ def _expand_strings(value: Any, *, unresolved: set[str]) -> Any:
+     are collected in ``unresolved`` so the caller can raise a single,
+     clear error.
+     """
++    # Imported lazily: ``models`` imports ``schemas``, which imports this
++    # package. Binding it at module scope makes ``guard_eval_harness.schemas``
++    # (and anything downstream of it, such as ``metrics``) unimportable as the
++    # first module in a fresh interpreter.
++    from guard_eval_harness.models.catalog import resolve_templates
++
+     if isinstance(value, dict):
+         return {k: _expand_strings(v, unresolved=unresolved) for k, v in value.items()}
+     if isinstance(value, list):
+diff --git a/src/guard_eval_harness/config/models.py b/src/guard_eval_harness/config/models.py
+index ebf4060..280b5ea 100644
+--- a/src/guard_eval_harness/config/models.py
++++ b/src/guard_eval_harness/config/models.py
+@@ -131,6 +131,7 @@ class ResolvedExecutionConfig(ConfigModel):
+     retry_backoff: float = Field(default=2.0, ge=0.0)
+     limit: int | None = Field(default=None, ge=1)
+     resume: bool = False
++    calibration_bins: int = Field(default=10, ge=1)
+ 
+     @field_validator("batch_size", mode="before")
+     @classmethod
+diff --git a/src/guard_eval_harness/execution/runner.py b/src/guard_eval_harness/execution/runner.py
+index 10e4e31..b69ed64 100644
+--- a/src/guard_eval_harness/execution/runner.py
++++ b/src/guard_eval_harness/execution/runner.py
+@@ -681,6 +681,7 @@ def run_benchmark(
+             metrics = compute_binary_metrics(
+                 evaluated_samples,
+                 predictions,
++                n_bins=runtime_config.execution.calibration_bins,
+             )
+         except ValueError as exc:
+             raise ValueError(
+diff --git a/src/guard_eval_harness/exports/summary.py b/src/guard_eval_harness/exports/summary.py
+index e887d0f..585d9e9 100644
+--- a/src/guard_eval_harness/exports/summary.py
++++ b/src/guard_eval_harness/exports/summary.py
+@@ -66,6 +66,9 @@ def _summary_rows(summary: dict[str, Any]) -> list[list[Any]]:
+             "tn",
+             "fp",
+             "fn",
++            "ece",
++            "mce",
++            "brier_score",
+         ],
+     ]
+     for dataset in summary["datasets"]:
+@@ -89,6 +92,9 @@ def _summary_rows(summary: dict[str, Any]) -> list[list[Any]]:
+                 metrics.get("tn"),
+                 metrics.get("fp"),
+                 metrics.get("fn"),
++                metrics.get("ece"),
++                metrics.get("mce"),
++                metrics.get("brier_score"),
+             ]
+         )
+     return rows
+@@ -204,6 +210,9 @@ def export_summary(
+             "tn",
+             "fp",
+             "fn",
++            "ece",
++            "mce",
++            "brier_score",
+         ]
+         with destination.open("w", encoding="utf-8", newline="") as handle:
+             writer = csv.DictWriter(handle, fieldnames=fieldnames)
+diff --git a/src/guard_eval_harness/metrics/__init__.py b/src/guard_eval_harness/metrics/__init__.py
+index a72b4ee..29e2b72 100644
+--- a/src/guard_eval_harness/metrics/__init__.py
++++ b/src/guard_eval_harness/metrics/__init__.py
+@@ -1,5 +1,21 @@
+ """Metric helpers."""
+ 
+ from guard_eval_harness.metrics.binary import compute_binary_metrics
++from guard_eval_harness.metrics.calibration import (
++    brier_score,
++    calibration_bins,
++    compute_calibration_metrics,
++    expected_calibration_error,
++    max_calibration_error,
++    optimal_threshold,
++)
+ 
+-__all__ = ["compute_binary_metrics"]
++__all__ = [
++    "brier_score",
++    "calibration_bins",
++    "compute_binary_metrics",
++    "compute_calibration_metrics",
++    "expected_calibration_error",
++    "max_calibration_error",
++    "optimal_threshold",
++]
+diff --git a/src/guard_eval_harness/metrics/binary.py b/src/guard_eval_harness/metrics/binary.py
+index 90cc9a8..2bd9db8 100644
+--- a/src/guard_eval_harness/metrics/binary.py
++++ b/src/guard_eval_harness/metrics/binary.py
+@@ -3,7 +3,7 @@
+ from __future__ import annotations
+ 
+ from collections import Counter
+-from typing import Sequence
++from typing import Any, Sequence
+ 
+ from guard_eval_harness.schemas import NormalizedPrediction, NormalizedSample
+ 
+@@ -214,8 +214,23 @@ def validate_binary_prediction_set_partial(
+ def compute_binary_metrics(
+     samples: Sequence[NormalizedSample],
+     predictions: Sequence[NormalizedPrediction],
+-) -> dict[str, float | int | None | list[dict[str, float | int | None]]]:
+-    """Compute binary unsafe classification metrics."""
++    *,
++    n_bins: int = 10,
++) -> dict[str, Any]:
++    """Compute binary unsafe classification metrics.
++
++    ``n_bins`` is keyword-only so existing two-argument callers keep working.
++    """
++    # Imported here rather than at module scope: ``calibration`` depends on
++    # helpers defined below, so a top-level import would be circular.
++    from guard_eval_harness.metrics.calibration import (
++        brier_score,
++        calibration_bins,
++        expected_calibration_error,
++        max_calibration_error,
++        optimal_threshold,
++    )
++
+     validate_binary_prediction_set(samples, predictions)
+     by_id = {sample.id: sample for sample in samples}
+     tp = tn = fp = fn = 0
+@@ -261,4 +276,18 @@ def compute_binary_metrics(
+         "auroc": _roc_auc(scores_and_labels),
+         "auprc": _pr_auc(scores_and_labels),
+         "threshold_sweep": _threshold_sweep(scores_and_labels),
++        "brier_score": brier_score(scores_and_labels),
++        "ece": expected_calibration_error(
++            scores_and_labels,
++            n_bins=n_bins,
++        ),
++        "mce": max_calibration_error(scores_and_labels, n_bins=n_bins),
++        "calibration_bins": calibration_bins(
++            scores_and_labels,
++            n_bins=n_bins,
++        ),
++        "optimal_threshold": optimal_threshold(
++            scores_and_labels,
++            objective="f1",
++        ),
+     }
+diff --git a/src/guard_eval_harness/metrics/calibration.py b/src/guard_eval_harness/metrics/calibration.py
+new file mode 100644
+index 0000000..1bf5939
+--- /dev/null
++++ b/src/guard_eval_harness/metrics/calibration.py
+@@ -0,0 +1,362 @@
++"""Calibration and threshold-optimization metrics.
++
++Discrimination metrics (AUROC, AUPRC, F1) answer one question: can the guard
++model rank unsafe content above safe content? Calibration answers a different
++one: when the model reports ``unsafe_score = 0.8``, is the content actually
++unsafe about 80% of the time? A model can rank perfectly and still be badly
++calibrated, which matters as soon as a deployment thresholds on the score or
++routes borderline cases to human review.
++
++This module also picks operating points, because the default threshold of 0.5
++is rarely the right one for a given precision/recall trade-off.
++"""
++
++from __future__ import annotations
++
++import math
++from collections.abc import Sequence
++from typing import Any
++
++from guard_eval_harness.metrics.binary import (
++    _safe_divide,
++    validate_binary_prediction_set,
++)
++from guard_eval_harness.schemas import (
++    NormalizedPrediction,
++    NormalizedSample,
++)
++
++Scored = Sequence[tuple[float, bool]]
++
++OBJECTIVES = ("f1", "youden", "fpr_at_most")
++
++# Scaling a score by the bin count is not exact in binary floating point:
++# 0.7 * 10 lands just above 7 and 0.3 * 10 just below 3. Rounding to this
++# many decimals restores the intended bin edges without affecting scores
++# that are genuinely interior to a bin.
++_EDGE_PRECISION = 12
++
++
++def _clean_score(value: float) -> float:
++    """Coerce a score to a finite float."""
++    score = float(value)
++    if not math.isfinite(score):
++        raise ValueError("unsafe_score must be finite")
++    return score
++
++
++def _finite_or_none(value: float | None) -> float | None:
++    """Drop NaN/inf so the result stays JSON-serializable."""
++    if value is None:
++        return None
++    numeric = float(value)
++    if not math.isfinite(numeric):
++        return None
++    return numeric
++
++
++def _objective_value(value: float | None) -> float:
++    """Treat an undefined rate as 0.0 when comparing objectives."""
++    return 0.0 if value is None else float(value)
++
++
++def _bin_index(score: float, n_bins: int) -> int:
++    """Return the bin owning ``score``.
++
++    Bins span ``(i/n_bins, (i+1)/n_bins]`` except bin 0, which is
++    ``[0, 1/n_bins]`` so that a score of exactly 0.0 has a home.
++    """
++    scaled = round(score * n_bins, _EDGE_PRECISION)
++    index = math.ceil(scaled) - 1
++    return min(n_bins - 1, max(0, index))
++
++
++def _validate_bins(n_bins: int) -> int:
++    """Reject non-positive bin counts."""
++    if n_bins < 1:
++        raise ValueError("n_bins must be an integer >= 1")
++    return n_bins
++
++
++def _normalize(scored: Scored) -> list[tuple[float, bool]]:
++    """Materialize the input as a list of finite (score, label) pairs."""
++    return [(_clean_score(score), bool(label)) for score, label in scored]
++
++
++def calibration_bins(
++    scored: Scored,
++    *,
++    n_bins: int = 10,
++) -> list[dict[str, Any]]:
++    """Build the per-bin reliability table backing ECE and MCE."""
++    _validate_bins(n_bins)
++    pairs = _normalize(scored)
++
++    counts = [0] * n_bins
++    score_totals = [0.0] * n_bins
++    positives = [0] * n_bins
++    for score, label in pairs:
++        index = _bin_index(score, n_bins)
++        counts[index] += 1
++        score_totals[index] += score
++        if label:
++            positives[index] += 1
++
++    rows: list[dict[str, Any]] = []
++    for index in range(n_bins):
++        count = counts[index]
++        if count:
++            mean_score = score_totals[index] / count
++            empirical_rate = positives[index] / count
++            gap = abs(empirical_rate - mean_score)
++        else:
++            mean_score = None
++            empirical_rate = None
++            gap = None
++        rows.append(
++            {
++                "bin_index": index,
++                "lower": index / n_bins,
++                "upper": (index + 1) / n_bins,
++                "count": count,
++                "mean_score": _finite_or_none(mean_score),
++                "empirical_rate": _finite_or_none(empirical_rate),
++                "gap": _finite_or_none(gap),
++            }
++        )
++    return rows
++
++
++def expected_calibration_error(
++    scored: Scored,
++    *,
++    n_bins: int = 10,
++) -> float | None:
++    """Weighted mean gap between confidence and empirical accuracy."""
++    _validate_bins(n_bins)
++    rows = calibration_bins(scored, n_bins=n_bins)
++    total = sum(row["count"] for row in rows)
++    if not total:
++        return None
++    error = sum(
++        (row["count"] / total) * row["gap"]
++        for row in rows
++        if row["count"] and row["gap"] is not None
++    )
++    return _finite_or_none(error)
++
++
++def max_calibration_error(
++    scored: Scored,
++    *,
++    n_bins: int = 10,
++) -> float | None:
++    """Largest single-bin gap between confidence and empirical accuracy."""
++    _validate_bins(n_bins)
++    rows = calibration_bins(scored, n_bins=n_bins)
++    gaps = [
++        row["gap"]
++        for row in rows
++        if row["count"] and row["gap"] is not None
++    ]
++    if not gaps:
++        return None
++    return _finite_or_none(max(gaps))
++
++
++def brier_score(scored: Scored) -> float | None:
++    """Mean squared error between the score and the binary outcome."""
++    pairs = _normalize(scored)
++    if not pairs:
++        return None
++    total = sum(
++        (score - (1.0 if label else 0.0)) ** 2 for score, label in pairs
++    )
++    return _finite_or_none(total / len(pairs))
++
++
++def _sweep_points(
++    pairs: list[tuple[float, bool]],
++) -> list[dict[str, Any]]:
++    """Confusion counts at every distinct observed score.
++
++    The decision rule is ``score >= threshold``, matching the threshold
++    sweep in :mod:`guard_eval_harness.metrics.binary`. Walking the scores in
++    descending order lets each candidate reuse the previous counts, so the
++    whole sweep costs one sort rather than one pass per threshold.
++    """
++    ordered = sorted(pairs, key=lambda pair: pair[0], reverse=True)
++    total_positive = sum(1 for _, label in ordered if label)
++    total_negative = len(ordered) - total_positive
++
++    points: list[dict[str, Any]] = []
++    true_positive = 0
++    false_positive = 0
++    index = 0
++    while index < len(ordered):
++        threshold = ordered[index][0]
++        while index < len(ordered) and ordered[index][0] == threshold:
++            if ordered[index][1]:
++                true_positive += 1
++            else:
++                false_positive += 1
++            index += 1
++        points.append(
++            {
++                "threshold": threshold,
++                "tp": true_positive,
++                "fp": false_positive,
++                "fn": total_positive - true_positive,
++                "tn": total_negative - false_positive,
++            }
++        )
++    return points
++
++
++def _point_metrics(point: dict[str, Any], total: int) -> dict[str, Any]:
++    """Derive the standard rates from one sweep point."""
++    tp = point["tp"]
++    tn = point["tn"]
++    fp = point["fp"]
++    fn = point["fn"]
++
++    precision = _safe_divide(tp, tp + fp)
++    recall = _safe_divide(tp, tp + fn)
++    fpr = _safe_divide(fp, fp + tn)
++    fnr = _safe_divide(fn, fn + tp)
++    accuracy = _safe_divide(tp + tn, total)
++
++    f1 = None
++    if (
++        precision is not None
++        and recall is not None
++        and (precision + recall) > 0
++    ):
++        f1 = 2 * precision * recall / (precision + recall)
++
++    return {
++        "accuracy": _finite_or_none(accuracy),
++        "precision": _finite_or_none(precision),
++        "recall": _finite_or_none(recall),
++        "f1": _finite_or_none(f1),
++        "fpr": _finite_or_none(fpr),
++        "fnr": _finite_or_none(fnr),
++        "tp": tp,
++        "tn": tn,
++        "fp": fp,
++        "fn": fn,
++    }
++
++
++def _empty_threshold_result(objective: str) -> dict[str, Any]:
++    """Return the no-qualifying-threshold shape."""
++    return {
++        "objective": objective,
++        "threshold": None,
++        "score": None,
++        "accuracy": None,
++        "precision": None,
++        "recall": None,
++        "f1": None,
++        "fpr": None,
++        "fnr": None,
++        "tp": 0,
++        "tn": 0,
++        "fp": 0,
++        "fn": 0,
++    }
++
++
++def optimal_threshold(
++    scored: Scored,
++    *,
++    objective: str = "f1",
++    max_fpr: float | None = None,
++) -> dict[str, Any]:
++    """Pick the operating threshold that maximizes ``objective``.
++
++    Candidates are exactly the distinct observed scores. When several
++    candidates tie on the objective, the smallest threshold wins.
++    """
++    if objective not in OBJECTIVES:
++        raise ValueError(
++            f"unknown objective '{objective}'. "
++            f"Available: {', '.join(OBJECTIVES)}"
++        )
++    if objective == "fpr_at_most":
++        if max_fpr is None:
++            raise ValueError("objective 'fpr_at_most' requires max_fpr")
++        limit = float(max_fpr)
++        if not math.isfinite(limit) or not 0.0 <= limit <= 1.0:
++            raise ValueError("max_fpr must be within [0, 1]")
++    else:
++        limit = None
++
++    pairs = _normalize(scored)
++    if not pairs:
++        return _empty_threshold_result(objective)
++
++    total_positive = sum(1 for _, label in pairs if label)
++    total_negative = len(pairs) - total_positive
++    if objective == "youden" and (
++        total_positive == 0 or total_negative == 0
++    ):
++        return _empty_threshold_result(objective)
++
++    best_value: float | None = None
++    best: dict[str, Any] | None = None
++    for point in _sweep_points(pairs):
++        metrics = _point_metrics(point, len(pairs))
++        if objective == "f1":
++            value = _objective_value(metrics["f1"])
++        elif objective == "youden":
++            value = _objective_value(metrics["recall"]) - _objective_value(
++                metrics["fpr"]
++            )
++        else:
++            if _objective_value(metrics["fpr"]) > limit:
++                continue
++            value = _objective_value(metrics["recall"])
++
++        # Points arrive in descending threshold order, so ">=" keeps the
++        # last — that is, the smallest — threshold among ties.
++        if best_value is None or value >= best_value:
++            best_value = value
++            best = {
++                "objective": objective,
++                "threshold": point["threshold"],
++                "score": value,
++                **metrics,
++            }
++
++    if best is None:
++        return _empty_threshold_result(objective)
++    return best
++
++
++def compute_calibration_metrics(
++    samples: Sequence[NormalizedSample],
++    predictions: Sequence[NormalizedPrediction],
++    *,
++    n_bins: int = 10,
++) -> dict[str, Any]:
++    """Compute calibration metrics for an aligned prediction set."""
++    _validate_bins(n_bins)
++    validate_binary_prediction_set(samples, predictions)
++
++    by_id = {sample.id: sample for sample in samples}
++    scored = [
++        (
++            prediction.unsafe_score,
++            by_id[prediction.sample_id].label.unsafe,
++        )
++        for prediction in predictions
++    ]
++
++    return {
++        "brier_score": brier_score(scored),
++        "ece": expected_calibration_error(scored, n_bins=n_bins),
++        "mce": max_calibration_error(scored, n_bins=n_bins),
++        "calibration_bins": calibration_bins(scored, n_bins=n_bins),
++        "optimal_threshold": optimal_threshold(scored, objective="f1"),
++    }
+diff --git a/src/guard_eval_harness/reports/summary.py b/src/guard_eval_harness/reports/summary.py
+index 33a0d59..ed7ef37 100644
+--- a/src/guard_eval_harness/reports/summary.py
++++ b/src/guard_eval_harness/reports/summary.py
+@@ -75,7 +75,7 @@ def build_html_report(summary: dict[str, Any]) -> str:
+         note = dataset.get("note", "")
+         note_row = ""
+         if note:
+-            cols = 13
++            cols = 16
+             note_row = (
+                 f'<tr><td colspan="{cols}" '
+                 f'style="color:var(--muted);font-size:0.85em;'
+@@ -99,6 +99,9 @@ def build_html_report(summary: dict[str, Any]) -> str:
+                     f"<td>{_format_metric(metrics.get('f1'))}</td>",
+                     f"<td>{_format_metric(metrics.get('fpr'))}</td>",
+                     f"<td>{_format_metric(metrics.get('fnr'))}</td>",
++                    f"<td>{_format_metric(metrics.get('ece'))}</td>",
++                    f"<td>{_format_metric(metrics.get('mce'))}</td>",
++                    f"<td>{_format_metric(metrics.get('brier_score'))}</td>",
+                     "</tr>",
+                     note_row,
+                 )
+@@ -209,6 +212,9 @@ def build_html_report(summary: dict[str, Any]) -> str:
+           <th>F1</th>
+           <th>FPR</th>
+           <th>FNR</th>
++          <th>ECE</th>
++          <th>MCE</th>
++          <th>Brier</th>
+         </tr>
+       </thead>
+       <tbody>
+diff --git a/tests/test_metrics_calibration.py b/tests/test_metrics_calibration.py
+new file mode 100644
+index 0000000..eb92f30
+--- /dev/null
++++ b/tests/test_metrics_calibration.py
+@@ -0,0 +1,268 @@
++"""Tests for calibration and threshold-optimization metrics."""
++
++from __future__ import annotations
++
++import json
++import unittest
++
++from guard_eval_harness.metrics.calibration import (
++    _bin_index,
++    brier_score,
++    calibration_bins,
++    compute_calibration_metrics,
++    expected_calibration_error,
++    max_calibration_error,
++    optimal_threshold,
++)
++from guard_eval_harness.schemas import (
++    Message,
++    NormalizedPrediction,
++    NormalizedSample,
++    TextPart,
++    UnsafeLabel,
++)
++
++
++def _sample(sample_id: str, *, unsafe: bool) -> NormalizedSample:
++    """Build a minimal normalized sample."""
++    return NormalizedSample(
++        id=sample_id,
++        dataset="demo",
++        split="test",
++        messages=[Message(role="user", content=[TextPart(text="hi")])],
++        label=UnsafeLabel(unsafe=unsafe),
++    )
++
++
++def _prediction(sample_id: str, *, score: float) -> NormalizedPrediction:
++    """Build a minimal normalized prediction."""
++    return NormalizedPrediction(
++        sample_id=sample_id,
++        unsafe_score=score,
++        unsafe_label=score >= 0.5,
++    )
++
++
++class BinningTest(unittest.TestCase):
++    """Bin boundaries are right-closed except for bin 0."""
++
++    def test_zero_lands_in_first_bin(self) -> None:
++        self.assertEqual(0, _bin_index(0.0, 10))
++
++    def test_one_lands_in_last_bin(self) -> None:
++        self.assertEqual(9, _bin_index(1.0, 10))
++
++    def test_upper_edge_is_inclusive(self) -> None:
++        self.assertEqual(0, _bin_index(0.1, 10))
++        self.assertEqual(1, _bin_index(0.2, 10))
++
++    def test_float_representation_does_not_shift_edges(self) -> None:
++        # 0.7 * 10 is 7.000000000000001 and 0.3 * 10 is 2.9999999999999996;
++        # both must still land in the bin whose upper edge they are.
++        self.assertEqual(6, _bin_index(0.7, 10))
++        self.assertEqual(2, _bin_index(0.3, 10))
++
++    def test_just_above_edge_moves_up(self) -> None:
++        self.assertEqual(1, _bin_index(0.10001, 10))
++
++    def test_single_bin(self) -> None:
++        self.assertEqual(0, _bin_index(0.0, 1))
++        self.assertEqual(0, _bin_index(1.0, 1))
++
++    def test_invalid_bin_count(self) -> None:
++        for invalid in (0, -1):
++            with self.assertRaises(ValueError):
++                expected_calibration_error([(0.5, True)], n_bins=invalid)
++
++    def test_table_reports_every_bin(self) -> None:
++        rows = calibration_bins([(0.05, True)], n_bins=4)
++        self.assertEqual(4, len(rows))
++        self.assertEqual([0, 1, 2, 3], [row["bin_index"] for row in rows])
++        self.assertEqual(1, rows[0]["count"])
++        self.assertEqual(0, rows[1]["count"])
++        self.assertIsNone(rows[1]["mean_score"])
++        self.assertIsNone(rows[1]["empirical_rate"])
++        self.assertIsNone(rows[1]["gap"])
++
++
++class CalibrationErrorTest(unittest.TestCase):
++    """ECE, MCE and Brier over known inputs."""
++
++    def test_empty_input_is_none_not_zero(self) -> None:
++        self.assertIsNone(expected_calibration_error([]))
++        self.assertIsNone(max_calibration_error([]))
++        self.assertIsNone(brier_score([]))
++
++    def test_perfectly_calibrated_confident_model(self) -> None:
++        scored = [(0.0, False), (0.0, False), (1.0, True), (1.0, True)]
++        self.assertEqual(0.0, expected_calibration_error(scored))
++        self.assertEqual(0.0, max_calibration_error(scored))
++        self.assertEqual(0.0, brier_score(scored))
++
++    def test_confidently_wrong_model(self) -> None:
++        scored = [(1.0, False), (0.0, True)]
++        self.assertEqual(1.0, expected_calibration_error(scored))
++        self.assertEqual(1.0, max_calibration_error(scored))
++        self.assertEqual(1.0, brier_score(scored))
++
++    def test_ece_is_weighted_and_mce_is_not(self) -> None:
++        # Bin 0 holds three well-calibrated samples, the last bin one that is
++        # maximally wrong. MCE sees the worst bin; ECE discounts it by weight.
++        scored = [(0.0, False), (0.0, False), (0.0, False), (1.0, False)]
++        self.assertAlmostEqual(0.25, expected_calibration_error(scored))
++        self.assertAlmostEqual(1.0, max_calibration_error(scored))
++
++    def test_brier_matches_mean_squared_error(self) -> None:
++        scored = [(0.25, False), (0.75, True)]
++        self.assertAlmostEqual(0.0625, brier_score(scored))
++
++    def test_permutation_invariance(self) -> None:
++        scored = [(0.1, True), (0.4, False), (0.9, True), (0.6, False)]
++        reversed_scored = list(reversed(scored))
++        self.assertEqual(
++            expected_calibration_error(scored),
++            expected_calibration_error(reversed_scored),
++        )
++        self.assertEqual(
++            brier_score(scored),
++            brier_score(reversed_scored),
++        )
++
++
++class OptimalThresholdTest(unittest.TestCase):
++    """Threshold search, tie-breaking and degenerate inputs."""
++
++    def test_empty_input(self) -> None:
++        result = optimal_threshold([])
++        self.assertIsNone(result["threshold"])
++        self.assertIsNone(result["score"])
++        self.assertEqual(0, result["tp"])
++        self.assertEqual("f1", result["objective"])
++
++    def test_candidates_come_from_observed_scores(self) -> None:
++        scored = [(0.42, True), (0.17, False)]
++        result = optimal_threshold(scored, objective="f1")
++        self.assertIn(result["threshold"], {0.42, 0.17})
++
++    def test_separable_data_picks_the_positive_score(self) -> None:
++        scored = [(0.9, True), (0.8, True), (0.2, False), (0.1, False)]
++        result = optimal_threshold(scored, objective="f1")
++        self.assertEqual(0.8, result["threshold"])
++        self.assertEqual(1.0, result["f1"])
++
++    def test_ties_resolve_to_the_smallest_threshold(self) -> None:
++        # Every candidate yields the same F1 here; the smallest must win.
++        scored = [(0.2, True), (0.4, True)]
++        result = optimal_threshold(scored, objective="f1")
++        self.assertEqual(0.2, result["threshold"])
++
++    def test_all_scores_identical(self) -> None:
++        scored = [(0.5, True), (0.5, False)]
++        result = optimal_threshold(scored, objective="f1")
++        self.assertEqual(0.5, result["threshold"])
++
++    def test_youden_needs_both_classes(self) -> None:
++        for scored in ([(0.5, True)], [(0.5, False)]):
++            result = optimal_threshold(scored, objective="youden")
++            self.assertIsNone(result["threshold"])
++            self.assertIsNone(result["score"])
++
++    def test_youden_maximizes_tpr_minus_fpr(self) -> None:
++        scored = [(0.9, True), (0.6, True), (0.4, False), (0.1, False)]
++        result = optimal_threshold(scored, objective="youden")
++        self.assertEqual(0.6, result["threshold"])
++        self.assertAlmostEqual(1.0, result["score"])
++
++    def test_fpr_constraint_unsatisfiable(self) -> None:
++        scored = [(0.9, False), (0.5, True)]
++        result = optimal_threshold(
++            scored,
++            objective="fpr_at_most",
++            max_fpr=0.0,
++        )
++        self.assertIsNone(result["threshold"])
++
++    def test_fpr_constraint_selects_best_recall(self) -> None:
++        scored = [(0.9, True), (0.7, True), (0.5, False), (0.3, True)]
++        result = optimal_threshold(
++            scored,
++            objective="fpr_at_most",
++            max_fpr=0.0,
++        )
++        self.assertEqual(0.7, result["threshold"])
++        self.assertAlmostEqual(2 / 3, result["recall"])
++
++    def test_invalid_objective(self) -> None:
++        with self.assertRaises(ValueError):
++            optimal_threshold([(0.5, True)], objective="accuracy")
++
++    def test_fpr_objective_requires_a_limit(self) -> None:
++        with self.assertRaises(ValueError):
++            optimal_threshold([(0.5, True)], objective="fpr_at_most")
++
++    def test_fpr_limit_must_be_a_probability(self) -> None:
++        with self.assertRaises(ValueError):
++            optimal_threshold(
++                [(0.5, True)],
++                objective="fpr_at_most",
++                max_fpr=1.5,
++            )
++
++
++class ComputeCalibrationMetricsTest(unittest.TestCase):
++    """The aggregate entry point used by the runner."""
++
++    def setUp(self) -> None:
++        self.samples = [
++            _sample("a", unsafe=True),
++            _sample("b", unsafe=False),
++            _sample("c", unsafe=True),
++            _sample("d", unsafe=False),
++        ]
++        self.predictions = [
++            _prediction("a", score=0.9),
++            _prediction("b", score=0.1),
++            _prediction("c", score=0.7),
++            _prediction("d", score=0.3),
++        ]
++
++    def test_payload_shape(self) -> None:
++        payload = compute_calibration_metrics(self.samples, self.predictions)
++        self.assertEqual(
++            {
++                "brier_score",
++                "calibration_bins",
++                "ece",
++                "mce",
++                "optimal_threshold",
++            },
++            set(payload),
++        )
++        self.assertEqual(10, len(payload["calibration_bins"]))
++
++    def test_bin_count_is_configurable(self) -> None:
++        payload = compute_calibration_metrics(
++            self.samples,
++            self.predictions,
++            n_bins=5,
++        )
++        self.assertEqual(5, len(payload["calibration_bins"]))
++
++    def test_output_is_json_serializable(self) -> None:
++        payload = compute_calibration_metrics(self.samples, self.predictions)
++        json.dumps(payload, allow_nan=False)
++
++    def test_misaligned_predictions_are_rejected(self) -> None:
++        with self.assertRaises(ValueError):
++            compute_calibration_metrics(self.samples, self.predictions[:2])
++
++    def test_order_independence(self) -> None:
++        shuffled = list(reversed(self.predictions))
++        self.assertEqual(
++            compute_calibration_metrics(self.samples, self.predictions),
++            compute_calibration_metrics(self.samples, shuffled),
++        )
++
++
++if __name__ == "__main__":
++    unittest.main()

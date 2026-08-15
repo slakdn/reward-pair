@@ -25,7 +25,9 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parent.parent / "grader" / "task-repo"
+ROOT = HERE.parent.parent
+SOURCE = ROOT / "grader" / "task-repo"
+BUNDLE = ROOT / "grader" / "task-repo-all-branches.bundle"
 CANDIDATES = HERE / "candidates"
 
 TIERS = {
@@ -111,8 +113,42 @@ def build(name: str) -> Path:
     return target
 
 
+def ensure_source() -> None:
+    """Materialize the master repository if only the bundle is present.
+
+    A fresh clone of the deliverable ships every branch as a git bundle rather
+    than as a working copy, because a nested checkout would be recorded as a
+    broken gitlink. Restore it on first use so this script works straight out
+    of the clone.
+    """
+    if SOURCE.exists():
+        return
+    if not BUNDLE.exists():
+        raise SystemExit(
+            f"neither {SOURCE} nor {BUNDLE} is present; nothing to clone from"
+        )
+    print(f"restoring {SOURCE.name} from the bundle", flush=True)
+    sh(["git", "clone", "--quiet", str(BUNDLE), str(SOURCE)])
+    # `git clone` from a bundle leaves every branch under refs/remotes/origin;
+    # give each one a local name so `--branch main` and friends resolve.
+    listing = sh(
+        ["git", "for-each-ref", "--format=%(refname:short)",
+         "refs/remotes/origin"],
+        cwd=SOURCE,
+    )
+    for remote_ref in listing.stdout.split():
+        local = remote_ref.split("origin/", 1)[-1]
+        if local in {"HEAD", ""}:
+            continue
+        subprocess.run(
+            ["git", "branch", "--force", local, remote_ref],
+            cwd=SOURCE, capture_output=True, text=True,
+        )
+
+
 def main() -> int:
     """Build every candidate directory."""
+    ensure_source()
     CANDIDATES.mkdir(parents=True, exist_ok=True)
     names = [
         f"{tier}-{index}"

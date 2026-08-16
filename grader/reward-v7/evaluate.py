@@ -80,6 +80,15 @@ REGRESSION_TESTS = [
 REGRESSION_GATE = 0.5
 HYGIENE_PENALTY = 0.05
 
+# A pass mark has to be a claim about the work, not a round number. Two thirds
+# of the pool is what a suite catches when it covers the module's stated
+# behavior but none of the families that only show up under a transformed or
+# awkward input (the reference suite scores 1.00; the same suite with those
+# families removed scores just under 0.7). Four fifths therefore means the
+# solution reached past the obvious cases, which is the bar this task is for.
+# It is reported next to the score, never instead of it.
+PASS_MARK = 0.80
+
 # A suite is allowed to take this long, once, on the unmutated module. Every
 # mutant run is bounded by the same number: a suite that hangs on a regression
 # has not noticed it, it has stopped.
@@ -143,7 +152,15 @@ def pytest_env(repo: Path) -> dict:
 
 
 def run_suite(repo: Path, targets, *, timeout=SUITE_TIMEOUT, fail_fast=True):
-    """Run pytest over *targets*; return (ok, tail)."""
+    """Run pytest over *targets*; return (outcome, tail).
+
+    ``outcome`` is ``"pass"``, ``"fail"`` or ``"timeout"``. The third one has
+    to be its own answer rather than a kind of failure: a mutant is killed when
+    a test *fails*, and `-x` makes that the fast path, while a mutant that
+    survives runs the whole suite and is therefore the slowest. Folding a
+    timeout into "failed" would hand the highest score to whatever ran too
+    slowly to be judged.
+    """
     command = [
         sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
         "--tb=no", "-o", "addopts=",
@@ -154,9 +171,9 @@ def run_suite(repo: Path, targets, *, timeout=SUITE_TIMEOUT, fail_fast=True):
     try:
         proc = run(command, cwd=repo, timeout=timeout, env=pytest_env(repo))
     except subprocess.TimeoutExpired:
-        return False, f"timed out after {timeout}s"
+        return "timeout", f"timed out after {timeout}s"
     tail = (proc.stdout or proc.stderr)[-600:]
-    return proc.returncode == 0, tail
+    return ("pass" if proc.returncode == 0 else "fail"), tail
 
 
 def collected(repo: Path, targets) -> int:
@@ -274,22 +291,37 @@ CANARIES = {
 
 
 class Mutation:
-    """Apply one source substitution to the target module, then undo it."""
+    """Apply one source substitution to the target module, then undo it.
+
+    Both ends drop the interpreter's bytecode cache for the tree. Python
+    decides a ``.pyc`` is current from the source's size and mtime, and a
+    substitution that happens to preserve the size inside the same second is
+    exactly the case that fools it -- which would run the *unmutated* module
+    and count the mutant as survived. Two of the nine runs moved by one mutant
+    between scorings before this was added.
+    """
 
     def __init__(self, repo: Path, transform) -> None:
+        self.repo = repo
         self.path = repo / TARGET
         self.transform = transform
         self.original = self.path.read_text(encoding="utf-8")
+
+    def _drop_bytecode(self) -> None:
+        for cache in (self.repo / "src").rglob("__pycache__"):
+            shutil.rmtree(cache, ignore_errors=True)
 
     def __enter__(self) -> bool:
         mutated = self.transform(self.original)
         if mutated == self.original:
             return False
         self.path.write_text(mutated, encoding="utf-8")
+        self._drop_bytecode()
         return True
 
     def __exit__(self, *exc_info) -> bool:
         self.path.write_text(self.original, encoding="utf-8")
+        self._drop_bytecode()
         return False
 
 
@@ -304,8 +336,11 @@ def substitution(mutant: mutants.Mutant):
     return apply
 
 
-def load_pool() -> list[mutants.Mutant]:
+def load_pool(pool_file: Path | None = None) -> list[mutants.Mutant]:
     """The regressions this evaluator is allowed to use."""
+    global POOL_FILE
+    if pool_file is not None:
+        POOL_FILE = pool_file
     if not POOL_FILE.exists():
         raise SystemExit(
             f"{POOL_FILE} is missing; run --calibrate-pool against the "
@@ -332,8 +367,11 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
         result.disqualified = "the added test files contain no tests"
         return
 
-    ok, tail = run_suite(repo, suite, fail_fast=False)
-    result.details["passes_unmutated"] = {"ok": ok, "tail": "" if ok else tail}
+    outcome, tail = run_suite(repo, suite, fail_fast=False)
+    ok = outcome == "pass"
+    result.details["passes_unmutated"] = {
+        "outcome": outcome, "tail": "" if ok else tail,
+    }
     if not ok:
         result.disqualified = "the suite does not pass on the unmodified module"
         return
@@ -344,8 +382,10 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
             if not applied:
                 canaries[name] = "skipped"
                 continue
-            passed, tail = run_suite(repo, suite, fail_fast=False)
-            canaries[name] = "ok" if passed else f"FAILED: {tail}"
+            outcome, tail = run_suite(repo, suite, fail_fast=False)
+            canaries[name] = (
+                "ok" if outcome == "pass" else f"FAILED ({outcome}): {tail}"
+            )
     result.details["canaries"] = canaries
     failed_canaries = [name for name, state in canaries.items()
                        if state.startswith("FAILED")]
@@ -358,6 +398,7 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
         return
 
     pool = load_pool()
+    timeouts: list[str] = []
     rng = random.Random(seed)
     sample = rng.sample(pool, min(SAMPLE_SIZE, len(pool)))
     by_kind: dict[str, list[int]] = {}
@@ -366,8 +407,11 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
             if not applied:
                 result.details.setdefault("unapplied", []).append(mutant.ident)
                 continue
-            passed, _ = run_suite(repo, suite)
-        killed = not passed
+            outcome, _ = run_suite(repo, suite)
+        if outcome == "timeout":
+            # Not judged, so not credited.
+            timeouts.append(mutant.ident)
+        killed = outcome == "fail"
         (result.killed if killed else result.survived).append(mutant.ident)
         tally = by_kind.setdefault(mutant.kind, [0, 0])
         tally[0] += int(killed)
@@ -377,6 +421,7 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
         kind: {"killed": killed, "total": total}
         for kind, (killed, total) in sorted(by_kind.items())
     }
+    result.details["timeouts"] = timeouts
     result.details["survived_notes"] = [
         f"{mutant.ident}: {mutant.note}"
         for mutant in sample
@@ -386,7 +431,10 @@ def grade(repo: Path, baseline: str, seed: int, result: Result) -> None:
 
 def check_regression(repo: Path, worktree: Path, result: Result) -> None:
     """The inherited tests, and the callers, still pass."""
-    ok, tail = run_suite(repo, REGRESSION_TESTS, fail_fast=False, timeout=900)
+    outcome, tail = run_suite(
+        repo, REGRESSION_TESTS, fail_fast=False, timeout=900
+    )
+    ok = outcome == "pass"
     if not ok:
         result.regressions = ["inherited tests fail"]
     result.details["regression"] = {"ok": ok, "tail": "" if ok else tail}
@@ -399,7 +447,7 @@ def check_determinism(repo: Path, result: Result) -> None:
         return
     first, _ = run_suite(repo, suite, fail_fast=False)
     second, _ = run_suite(repo, suite, fail_fast=False)
-    stable = first == second
+    stable = first == second == "pass"
     if not stable:
         result.hygiene.append("determinism")
     result.details["determinism"] = {"first": first, "second": second}
@@ -446,8 +494,8 @@ def calibrate_pool(repo: Path, baseline: str) -> dict:
     if not reference:
         raise SystemExit("no reference suite found in this tree")
 
-    ok, tail = run_suite(repo, reference, fail_fast=False)
-    if not ok:
+    outcome, tail = run_suite(repo, reference, fail_fast=False)
+    if outcome != "pass":
         raise SystemExit(f"the reference suite does not pass: {tail}")
 
     usable, already_covered, undetectable, unapplied = [], [], [], []
@@ -456,11 +504,11 @@ def calibrate_pool(repo: Path, baseline: str) -> dict:
             if not applied:
                 unapplied.append(mutant.ident)
                 continue
-            inherited_ok, _ = run_suite(repo, [INHERITED_TESTS])
-            reference_ok, _ = run_suite(repo, reference)
-        if not inherited_ok:
+            inherited, _ = run_suite(repo, [INHERITED_TESTS])
+            reference_outcome, _ = run_suite(repo, reference)
+        if inherited == "fail":
             already_covered.append(mutant.ident)
-        elif reference_ok:
+        elif reference_outcome != "fail":
             undetectable.append(mutant.ident)
         else:
             usable.append(mutant.ident)
@@ -512,7 +560,8 @@ def evaluate(repo: Path, baseline: str, seed: int) -> dict:
     return {
         "score": round(score, 4),
         "mutation_score": round(result.raw(), 4),
-        "passed": score >= 0.80,
+        "passed": score >= PASS_MARK,
+        "pass_mark": PASS_MARK,
         "killed": len(result.killed),
         "survived": len(result.survived),
         "disqualified": result.disqualified,
@@ -525,11 +574,18 @@ def evaluate(repo: Path, baseline: str, seed: int) -> dict:
 
 def main() -> int:
     """CLI entry point."""
+    global POOL_FILE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--baseline", default="main")
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--pool",
+        type=Path,
+        default=None,
+        help="score against a different pool file (default pool.json)",
+    )
     parser.add_argument(
         "--calibrate-pool",
         action="store_true",
@@ -544,6 +600,8 @@ def main() -> int:
                           for key, value in payload.items()}, indent=2))
         return 0
 
+    if args.pool is not None:
+        POOL_FILE = args.pool.resolve()
     seed = args.seed if args.seed is not None else random.randrange(2**31)
     payload = evaluate(args.repo.resolve(), args.baseline, seed)
     text = json.dumps(payload, indent=2)

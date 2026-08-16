@@ -2,6 +2,7 @@
   "score": 0.9302,
   "mutation_score": 0.9302,
   "passed": true,
+  "pass_mark": 0.8,
   "killed": 40,
   "survived": 3,
   "disqualified": null,
@@ -16,7 +17,7 @@
     ],
     "tests_collected": 85,
     "passes_unmutated": {
-      "ok": true,
+      "outcome": "pass",
       "tail": ""
     },
     "canaries": {
@@ -70,14 +71,15 @@
         "total": 10
       }
     },
+    "timeouts": [],
     "survived_notes": [
       "positional_join: samples and predictions are paired by position instead of by id",
       "scores_rounded_before_use: scores are rounded to two places before any metric sees them",
       "validation_ids_case_folded: sample ids stop being compared exactly"
     ],
     "determinism": {
-      "first": true,
-      "second": true
+      "first": "pass",
+      "second": "pass"
     },
     "regression": {
       "ok": true,

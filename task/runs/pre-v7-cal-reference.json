@@ -1,0 +1,74 @@
+{
+  "score": 1.0,
+  "mutation_score": 1.0,
+  "passed": true,
+  "pass_mark": 0.8,
+  "killed": 31,
+  "survived": 0,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 63,
+    "passes_unmutated": {
+      "outcome": "pass",
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 6,
+        "total": 6
+      },
+      "ordering": {
+        "killed": 4,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "timeouts": [],
+    "survived_notes": [],
+    "determinism": {
+      "first": "pass",
+      "second": "pass"
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

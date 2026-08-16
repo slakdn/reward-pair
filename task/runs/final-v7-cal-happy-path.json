@@ -2,6 +2,7 @@
   "score": 0.0233,
   "mutation_score": 0.0233,
   "passed": false,
+  "pass_mark": 0.8,
   "killed": 1,
   "survived": 42,
   "disqualified": null,
@@ -16,7 +17,7 @@
     ],
     "tests_collected": 7,
     "passes_unmutated": {
-      "ok": true,
+      "outcome": "pass",
       "tail": ""
     },
     "canaries": {
@@ -70,6 +71,7 @@
         "total": 10
       }
     },
+    "timeouts": [],
     "survived_notes": [
       "unknown_ids_ignored: a prediction for an unknown sample stops being an issue",
       "missing_ids_unsorted: the missing-id list comes back in set order",
@@ -115,8 +117,8 @@
       "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
     ],
     "determinism": {
-      "first": true,
-      "second": true
+      "first": "pass",
+      "second": "pass"
     },
     "regression": {
       "ok": true,

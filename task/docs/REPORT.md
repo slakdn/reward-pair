@@ -2,29 +2,51 @@
 
 **Repository:** `Virtue-Research/guard-eval-harness` (MIT, 37k lines of source)
 **Task:** write tests that catch changes in `metrics/binary.py`
-**Reward:** mutation score over 43 real regressions
+**Reward:** mutation score over 43 real regressions (61 written, 18 filtered out)
 **Models:** Opus 5, Sonnet 5, Haiku 4.5 — three runs each
 
 ## 1. Results
 
-| Model | Run 1 | Run 2 | Run 3 | Mean | SD | Tests written |
-|---|---|---|---|---|---|---|
-| Opus 5 | 0.884 | 0.930 | 0.907 | **0.907** | 0.019 | 59, 85, 72 |
-| Sonnet 5 | 0.791 | 0.837 | 0.791 | **0.806** | 0.022 | 41, 32, 34 |
-| Haiku 4.5 | 0.651 | 0.721 | 0.698 | **0.690** | 0.029 | 67, 68, 69 |
+| Model | Run 1 | Run 2 | Run 3 | Mean | SD | Pass rate (≥0.80) | Tests written |
+|---|---|---|---|---|---|---|---|
+| Opus 5 | 0.884 | 0.930 | 0.907 | **0.907** | 0.019 | 3/3 | 59, 85, 72 |
+| Sonnet 5 | 0.814 | 0.814 | 0.791 | **0.806** | 0.011 | 2/3 | 41, 32, 34 |
+| Haiku 4.5 | 0.674 | 0.721 | 0.698 | **0.698** | 0.019 | 0/3 | 67, 68, 69 |
 
 The order is the same in all three rounds and the ranges do not overlap. Two more points
 fix the scale: the reference suite scores 1.000 (43/43) and a happy-path suite scores
-0.023 (1/43).
+0.023 (1/43). No run hit the per-mutant timeout; the evaluator records that count, and it
+is zero everywhere.
+
+The pass mark is 0.80, which is the evaluator's own `passed` field. It is the point at
+which a suite has to have reached past the module's obvious behaviour: strip the families
+that only appear under a transformed or awkward input, and even the reference suite lands
+just under 0.70. Both readings are given above because the mean is the better argument
+for a continuous score and the pass rate is the one the grader emits.
 
 Against the assignment's criteria:
 
-- correct order (Opus > Sonnet > Haiku): **yes**, in every round;
-- gaps large enough to mean something (0.10 and 0.12, against a within-tier SD of 0.02):
+- correct order (Opus > Sonnet > Haiku): **yes**, in every round, on both metrics;
+- gaps large enough to mean something (0.10 and 0.11, against a within-tier SD of 0.02):
   **yes**;
 - repeatable: **yes**, three runs each;
 - strongest model below 0.90: **borderline** — the mean is 0.907 and one of the three
   runs is 0.884.
+
+### How much of the spread was designed in
+
+The pool was expanded twice (§5.3). Scoring every suite against the pool as it stood
+*before* either expansion answers the obvious question about that:
+
+| Model | 31-mutant pool (pre-expansion) | 43-mutant pool (final) |
+|---|---|---|
+| Opus 5 | 0.978 | 0.907 |
+| Sonnet 5 | 0.871 | 0.806 |
+| Haiku 4.5 | 0.785 | 0.698 |
+
+The expansion moved all three tiers down by roughly the same amount and left the ordering
+and the gaps intact. What it bought was headroom: on the old pool the strongest tier was
+at 0.978, close enough to the ceiling that the measurement had nowhere to go.
 
 ## 2. Why this task, and not an implementation task
 
@@ -125,7 +147,7 @@ its size in the pool.
 
 | Group of changes | Opus | Sonnet | Haiku |
 |---|---|---|---|
-| sort order and tied scores | 12/12 | 8/12 | 3/12 |
+| sort order and tied scores | 12/12 | 8/12 | 4/12 |
 | derived output stays consistent with the payload | 7/9 | 6/9 | 3/9 |
 | denominators and what they are taken over | 9/9 | 8/9 | 6/9 |
 | matching by id, empty input, two faults at once | 7/9 | 6/9 | 4/9 |
@@ -157,9 +179,23 @@ filter reached. Sonnet tried two to five by hand. Haiku tried none.
 
 - Three runs per model, one machine, one prompt. Enough to order the tiers; not enough
   for a confidence interval.
+- **The generating half is barely instrumented.** The scoring half records everything —
+  per-mutant outcomes, timeouts, canaries, gates. The runs themselves were agent sessions,
+  and what survives of them is the model, the tool-call count, the wall clock and the
+  final suite (`task/runs/run_manifest.json`, `task/runs/agent-solutions-v7/`). No
+  transcripts, no stop reasons, no token counts. Every session ended by reporting its own
+  definition-of-done checks, so none of them was cut short — but that is an inference from
+  what they wrote, not a recorded fact, and a future round should capture the stream.
+- Two measurement bugs were found and fixed while writing this up, both in the grader
+  rather than in a solution. A per-mutant timeout was counted as a kill, which would have
+  credited the slowest path — and the slowest path is a *surviving* mutant, because `-x`
+  makes a real kill fast. And a mutation that preserved the file's size inside the same
+  second could leave Python running the cached bytecode of the unmutated module, which
+  moved two runs by one mutant between scorings. The pool is now scored with the bytecode
+  cache dropped around every mutation, and both are visible in the output.
 - A mutation score depends on its pool. Compare models under one pool; do not read the
   absolute number as a property of the model.
 - Only one module was measured. Another module could give a different spread.
 - Opus's mean sits just above the 0.90 line. Extending the metamorphic family further
   would push it below, but every added change must still be a real regression that the
-  reference catches, and three of the eight we wrote were dropped for failing that test.
+  reference catches, and five of the eight we wrote were dropped for failing that test.

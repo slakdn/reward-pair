@@ -2,6 +2,7 @@
   "score": 0.907,
   "mutation_score": 0.907,
   "passed": true,
+  "pass_mark": 0.8,
   "killed": 39,
   "survived": 4,
   "disqualified": null,
@@ -16,7 +17,7 @@
     ],
     "tests_collected": 72,
     "passes_unmutated": {
-      "ok": true,
+      "outcome": "pass",
       "tail": ""
     },
     "canaries": {
@@ -70,6 +71,7 @@
         "total": 10
       }
     },
+    "timeouts": [],
     "survived_notes": [
       "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
       "positional_join: samples and predictions are paired by position instead of by id",
@@ -77,8 +79,8 @@
       "validation_ids_case_folded: sample ids stop being compared exactly"
     ],
     "determinism": {
-      "first": true,
-      "second": true
+      "first": "pass",
+      "second": "pass"
     },
     "regression": {
       "ok": true,

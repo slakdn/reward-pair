@@ -1,0 +1,78 @@
+{
+  "score": 0.9032,
+  "mutation_score": 0.9032,
+  "passed": true,
+  "pass_mark": 0.8,
+  "killed": 28,
+  "survived": 3,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 32,
+    "passes_unmutated": {
+      "outcome": "pass",
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 4,
+        "total": 6
+      },
+      "ordering": {
+        "killed": 3,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "timeouts": [],
+    "survived_notes": [
+      "prediction_label_ignored: the payload re-derives the predicted label instead of using it",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator",
+      "missing_ids_unsorted: the missing-id list comes back in set order"
+    ],
+    "determinism": {
+      "first": "pass",
+      "second": "pass"
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

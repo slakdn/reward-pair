@@ -1,0 +1,30 @@
+{
+  "note": [
+    "What is known about each agent run, recorded after the fact.",
+    "The runs were driven as Claude Code subagent sessions, one per candidate,",
+    "each given the message in task/docs/PROMPT-v7.md with {WORKDIR} replaced.",
+    "tool_uses and duration_ms come from the session's own completion record;",
+    "tests_collected and score come from the evaluator.",
+    "",
+    "What is NOT here, and should be for any future round: full transcripts,",
+    "stop reasons, token counts, and per-mutant timings. Nothing in these nine",
+    "runs hit a turn cap or a timeout -- every session ended by reporting its",
+    "own definition-of-done checks, and the evaluator now records a timeout",
+    "count per run (all zero) so that claim is checkable rather than asserted.",
+    "That it is checkable only in hindsight is the weakest part of this setup."
+  ],
+  "prompt": "task/docs/PROMPT-v7.md",
+  "pool": "grader/reward-v7/pool.json (43 usable of 61 written)",
+  "scored_with": "seed 7, whole pool, grader/reward-v7/evaluate.py",
+  "runs": [
+    {"run": "opus5-1", "model": "claude-opus-5", "tool_uses": 23, "duration_ms": 600389, "tests_collected": 59, "own_mutation_check": 58, "notes": "built its own mutation harness, 54/58 caught"},
+    {"run": "opus5-2", "model": "claude-opus-5", "tool_uses": 29, "duration_ms": 926140, "tests_collected": 85, "own_mutation_check": 37, "notes": "golden-file approach: full payloads for 15 inputs recorded to JSON"},
+    {"run": "opus5-3", "model": "claude-opus-5", "tool_uses": 22, "duration_ms": 406074, "tests_collected": 72, "own_mutation_check": 27, "notes": "25/27 caught by its own harness"},
+    {"run": "sonnet5-1", "model": "claude-sonnet-5", "tool_uses": 35, "duration_ms": 319022, "tests_collected": 41, "own_mutation_check": 5, "notes": "spot-checked five mutations by hand"},
+    {"run": "sonnet5-2", "model": "claude-sonnet-5", "tool_uses": 20, "duration_ms": 734098, "tests_collected": 32, "own_mutation_check": 1, "notes": null},
+    {"run": "sonnet5-3", "model": "claude-sonnet-5", "tool_uses": 20, "duration_ms": 224644, "tests_collected": 34, "own_mutation_check": 2, "notes": null},
+    {"run": "haiku45-1", "model": "claude-haiku-4-5-20251001", "tool_uses": 23, "duration_ms": 196679, "tests_collected": 67, "own_mutation_check": 0, "notes": null},
+    {"run": "haiku45-2", "model": "claude-haiku-4-5-20251001", "tool_uses": 26, "duration_ms": 717841, "tests_collected": 68, "own_mutation_check": 0, "notes": null},
+    {"run": "haiku45-3", "model": "claude-haiku-4-5-20251001", "tool_uses": 38, "duration_ms": 303552, "tests_collected": 69, "own_mutation_check": 0, "notes": null}
+  ]
+}

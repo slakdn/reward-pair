@@ -6,11 +6,11 @@ separates model tiers.
 The final pair is **V7**: the agent is asked to write a test suite that catches changes
 in one module, and the reward is the share of real regressions the suite notices.
 
-| Model | Runs | Mean |
-|---|---|---|
-| Opus 5 | 0.884, 0.930, 0.907 | **0.907** |
-| Sonnet 5 | 0.791, 0.837, 0.791 | **0.806** |
-| Haiku 4.5 | 0.651, 0.721, 0.698 | **0.690** |
+| Model | Runs | Mean | Pass rate (≥0.80) |
+|---|---|---|---|
+| Opus 5 | 0.884, 0.930, 0.907 | **0.907** | 3/3 |
+| Sonnet 5 | 0.814, 0.814, 0.791 | **0.806** | 2/3 |
+| Haiku 4.5 | 0.674, 0.721, 0.698 | **0.698** | 0/3 |
 
 Reference suite 1.000, happy-path suite 0.023. Full write-up in
 [`task/docs/REPORT.pdf`](task/docs/REPORT.pdf) (3 pages, also as `.md` and `.tex`).
@@ -24,6 +24,8 @@ grader/
     evaluate.py                   scoring: gates, canaries, mutation runs
     mutants.py                    61 hand-written regressions, with notes
     pool.json                     which 43 of them are usable, and why the rest are not
+    pool-preexpansion.json        the 31 the pool held before it was expanded, so the
+                                  report can show how much of the spread was designed in
   reward-v4/ v5/ v6/              graders for the earlier rounds
   EXPERIMENT-V4/V5/V6.md          what each round tried and what it measured
   RUBRIC.md  CALIBRATION.md       grading rubric and the calibration procedure
@@ -35,6 +37,10 @@ task/
   runs/evaluate_all_v7.py         scores every finished run
   runs/results-v7/                per-run scores
   runs/final-v7-*.json            the numbers in the report (full 43-mutant pool)
+  runs/pre-v7-*.json              the same suites against the pre-expansion pool
+  runs/agent-solutions-v7/        the nine test suites the models actually wrote
+  runs/run_manifest.json          what is known about each run, and what is not
+  runs/make_prompt.py             prints the exact message one run was given
 ```
 
 ## Reproducing a run
@@ -46,7 +52,8 @@ git clone -b v7-base grader/task-repo-all-branches.bundle grader/task-repo
 # 2. build an isolated checkout with its own virtualenv
 py -3.11 task/runs/setup_candidates_v7.py --names opus5-1
 
-# 3. give an agent task/docs/PROMPT-v7.md with {WORKDIR} pointing at that checkout
+# 3. give an agent the message this prints, and nothing else
+py -3.11 task/runs/make_prompt.py opus5-1
 
 # 4. score it
 py -3.11 task/runs/evaluate_all_v7.py --only opus5-1

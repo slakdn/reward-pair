@@ -1,0 +1,76 @@
+{
+  "score": 0.9677,
+  "mutation_score": 0.9677,
+  "passed": true,
+  "pass_mark": 0.8,
+  "killed": 30,
+  "survived": 1,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 59,
+    "passes_unmutated": {
+      "outcome": "pass",
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 5,
+        "total": 6
+      },
+      "ordering": {
+        "killed": 4,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "timeouts": [],
+    "survived_notes": [
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
+    ],
+    "determinism": {
+      "first": "pass",
+      "second": "pass"
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

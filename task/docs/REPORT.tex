@@ -22,27 +22,49 @@
 {\small
 Repository: \code{Virtue-Research/guard-eval-harness} (MIT, 37k lines of source)\\
 Task: write tests that catch changes in \code{metrics/binary.py}\\
-Reward: mutation score over 43 real regressions\\
+Reward: mutation score over 43 real regressions (61 written, 18 filtered out)\\
 Models: Opus 5, Sonnet 5, Haiku 4.5 --- three runs each}
 \end{center}
 
 \section{Results}
 
 \begin{center}
-\begin{tabular}{lccccccc}
+\begin{tabular}{lcccccc}
 \toprule
-Model & Run 1 & Run 2 & Run 3 & Mean & SD & Tests written \\
+Model & Run 1 & Run 2 & Run 3 & Mean & SD & Pass rate ($\geq$0.80) \\
 \midrule
-Opus 5      & 0.884 & 0.930 & 0.907 & \textbf{0.907} & 0.019 & 59, 85, 72 \\
-Sonnet 5    & 0.791 & 0.837 & 0.791 & \textbf{0.806} & 0.022 & 41, 32, 34 \\
-Haiku 4.5   & 0.651 & 0.721 & 0.698 & \textbf{0.690} & 0.029 & 67, 68, 69 \\
+Opus 5      & 0.884 & 0.930 & 0.907 & \textbf{0.907} & 0.019 & 3/3 \\
+Sonnet 5    & 0.814 & 0.814 & 0.791 & \textbf{0.806} & 0.011 & 2/3 \\
+Haiku 4.5   & 0.674 & 0.721 & 0.698 & \textbf{0.698} & 0.019 & 0/3 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The order is the same in all three rounds and the ranges do not overlap. Two more points fix the scale: the reference suite scores 1.000 (43/43) and a happy-path suite scores 0.023 (1/43).
+Suites written: 59, 85, 72 tests (Opus); 41, 32, 34 (Sonnet); 67, 68, 69 (Haiku).
 
-Against the assignment's criteria: correct order (Opus $>$ Sonnet $>$ Haiku) in every round; gaps of 0.10 and 0.12 against a within-tier SD of 0.02; repeatable over three runs each. The last criterion, strongest model below 0.90, is borderline: the mean is 0.907 and one of the three runs is 0.884.
+The order is the same in all three rounds and the ranges do not overlap. Two more points fix the scale: the reference suite scores 1.000 (43/43) and a happy-path suite scores 0.023 (1/43). No run hit the per-mutant timeout; the evaluator records that count, and it is zero everywhere.
+
+The pass mark is 0.80, which is the evaluator's own \code{passed} field. It is the point at which a suite has to have reached past the module's obvious behaviour: strip the families that only appear under a transformed or awkward input, and even the reference suite lands just under 0.70. Both readings are given because the mean is the better argument for a continuous score and the pass rate is the one the grader emits.
+
+Against the assignment's criteria: correct order (Opus $>$ Sonnet $>$ Haiku) in every round and on both metrics; gaps of 0.10 and 0.11 against a within-tier SD of 0.02; repeatable over three runs each. The last criterion, strongest model below 0.90, is borderline: the mean is 0.907 and one of the three runs is 0.884.
+
+\subsection*{How much of the spread was designed in}
+
+The pool was expanded twice (Section 5, item 3). Scoring every suite against the pool as it stood \emph{before} either expansion answers the obvious question about that:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Model & 31-mutant pool (pre-expansion) & 43-mutant pool (final) \\
+\midrule
+Opus 5 & 0.978 & 0.907 \\
+Sonnet 5 & 0.871 & 0.806 \\
+Haiku 4.5 & 0.785 & 0.698 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The expansion moved all three tiers down by roughly the same amount and left the ordering and the gaps intact. What it bought was headroom: on the old pool the strongest tier was at 0.978, close enough to the ceiling that the measurement had nowhere to go.
 
 \section{Why this task, and not an implementation task}
 
@@ -120,7 +142,7 @@ Counts below are over all three runs of each tier, so each family total is three
 \toprule
 Group of changes & Opus & Sonnet & Haiku \\
 \midrule
-sort order and tied scores & 12/12 & 8/12 & 3/12 \\
+sort order and tied scores & 12/12 & 8/12 & 4/12 \\
 derived output stays consistent with the payload & 7/9 & 6/9 & 3/9 \\
 denominators and what they are taken over & 9/9 & 8/9 & 6/9 \\
 matching by id, empty input, two faults at once & 7/9 & 6/9 & 4/9 \\
@@ -146,9 +168,11 @@ One thing the score does not show: all three Opus runs built their own mutation 
 
 \begin{itemize}
 \item Three runs per model, one machine, one prompt. Enough to order the tiers; not enough for a confidence interval.
+\item \textbf{The generating half is barely instrumented.} The scoring half records everything --- per-mutant outcomes, timeouts, canaries, gates. The runs themselves were agent sessions, and what survives of them is the model, the tool-call count, the wall clock and the final suite (\code{task/runs/run\_manifest.json}, \code{task/runs/agent-solutions-v7/}). No transcripts, no stop reasons, no token counts. Every session ended by reporting its own definition-of-done checks, so none was cut short --- but that is an inference from what they wrote, not a recorded fact, and a future round should capture the stream.
+\item Two measurement bugs were found and fixed while writing this up, both in the grader rather than in a solution. A per-mutant timeout was counted as a kill, which would have credited the slowest path --- and the slowest path is a \emph{surviving} mutant, because \code{-x} makes a real kill fast. And a mutation that preserved the file's size inside the same second could leave Python running the cached bytecode of the unmutated module, which moved two runs by one mutant between scorings. The pool is now scored with the bytecode cache dropped around every mutation, and both are visible in the output.
 \item A mutation score depends on its pool. Compare models under one pool; do not read the absolute number as a property of the model.
 \item Only one module was measured. Another module could give a different spread.
-\item Opus's mean sits just above the 0.90 line. Extending the metamorphic family further would push it below, but every added change must still be a real regression that the reference catches, and three of the eight we wrote were dropped for failing that test.
+\item Opus's mean sits just above the 0.90 line. Extending the metamorphic family further would push it below, but every added change must still be a real regression that the reference catches, and five of the eight we wrote were dropped for failing that test.
 \end{itemize}
 
 \end{document}

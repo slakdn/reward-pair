@@ -1,9 +1,10 @@
 {
-  "score": 0.6512,
-  "mutation_score": 0.6512,
+  "score": 0.6744,
+  "mutation_score": 0.6744,
   "passed": false,
-  "killed": 28,
-  "survived": 15,
+  "pass_mark": 0.8,
+  "killed": 29,
+  "survived": 14,
   "disqualified": null,
   "hygiene_multiplier": 1.0,
   "hygiene_violations": [],
@@ -16,7 +17,7 @@
     ],
     "tests_collected": 67,
     "passes_unmutated": {
-      "ok": true,
+      "outcome": "pass",
       "tail": ""
     },
     "canaries": {
@@ -54,7 +55,7 @@
         "total": 3
       },
       "ordering": {
-        "killed": 1,
+        "killed": 2,
         "total": 4
       },
       "payload": {
@@ -70,8 +71,8 @@
         "total": 10
       }
     },
+    "timeouts": [],
     "survived_notes": [
-      "missing_ids_unsorted: the missing-id list comes back in set order",
       "sweep_accuracy_scope: a sweep row's accuracy is taken over the samples it flagged",
       "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
       "sweep_drops_last: the sweep describes every sample but the last one",
@@ -88,8 +89,8 @@
       "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
     ],
     "determinism": {
-      "first": true,
-      "second": true
+      "first": "pass",
+      "second": "pass"
     },
     "regression": {
       "ok": true,

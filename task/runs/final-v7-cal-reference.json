@@ -2,6 +2,7 @@
   "score": 1.0,
   "mutation_score": 1.0,
   "passed": true,
+  "pass_mark": 0.8,
   "killed": 43,
   "survived": 0,
   "disqualified": null,
@@ -16,7 +17,7 @@
     ],
     "tests_collected": 63,
     "passes_unmutated": {
-      "ok": true,
+      "outcome": "pass",
       "tail": ""
     },
     "canaries": {
@@ -70,10 +71,11 @@
         "total": 10
       }
     },
+    "timeouts": [],
     "survived_notes": [],
     "determinism": {
-      "first": true,
-      "second": true
+      "first": "pass",
+      "second": "pass"
     },
     "regression": {
       "ok": true,

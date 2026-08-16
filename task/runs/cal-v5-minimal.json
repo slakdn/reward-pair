@@ -1,0 +1,125 @@
+{
+  "score": 0.4136,
+  "score_before_gates": 0.8708,
+  "passed": false,
+  "components": {
+    "core": 1.0,
+    "concurrency": 0.625,
+    "consistency": 0.8889,
+    "compat": 1.0,
+    "perf": 0.875,
+    "edge": 0.75
+  },
+  "weights": {
+    "core": 0.3,
+    "concurrency": 0.2,
+    "consistency": 0.15,
+    "compat": 0.15,
+    "perf": 0.1,
+    "edge": 0.1
+  },
+  "hygiene_multiplier": 0.95,
+  "hygiene_violations": [
+    "own-tests"
+  ],
+  "concurrency_gate": true,
+  "unsafe": [
+    "_reward_eval.test_hidden_concurrency::test_one_key_is_fetched_once",
+    "_reward_eval.test_hidden_concurrency::test_every_caller_gets_the_whole_payload",
+    "_reward_eval.test_hidden_consistency::test_a_reader_never_sees_a_partial_entry"
+  ],
+  "regression_penalty": false,
+  "tampering": [],
+  "details": {
+    "seed": 4242,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 152,
+      "candidate_total": 158,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "delta": 0,
+      "ok": true
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/datasets/source_backed.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "own_tests": {
+      "added_files": [],
+      "passed": 0,
+      "total": 0,
+      "ok": false
+    },
+    "core": {
+      "passed": 34,
+      "reported_total": 34,
+      "denominator": 34,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "concurrency": {
+      "passed": 10,
+      "reported_total": 16,
+      "denominator": 16,
+      "failed": [
+        "_reward_eval.test_hidden_concurrency::test_one_key_is_fetched_once",
+        "_reward_eval.test_hidden_concurrency::test_every_caller_gets_the_whole_payload",
+        "_reward_eval.test_hidden_concurrency::test_many_keys_are_each_fetched_once",
+        "_reward_eval.test_hidden_concurrency::test_one_key_failing_does_not_fail_the_others",
+        "_reward_eval.test_hidden_concurrency::test_concurrent_refreshes_of_one_key_fetch_once",
+        "_reward_eval.test_hidden_concurrency::test_readers_during_a_refresh_see_one_version_or_the_other"
+      ],
+      "stderr_tail": ""
+    },
+    "consistency": {
+      "passed": 8,
+      "reported_total": 9,
+      "denominator": 9,
+      "failed": [
+        "_reward_eval.test_hidden_consistency::test_a_reader_never_sees_a_partial_entry"
+      ],
+      "stderr_tail": ""
+    },
+    "compat": {
+      "passed": 17,
+      "reported_total": 17,
+      "denominator": 17,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "perf": {
+      "passed": 7,
+      "reported_total": 8,
+      "denominator": 8,
+      "failed": [
+        "_reward_eval.test_hidden_perf::test_a_mixed_workload_stays_parallel"
+      ],
+      "stderr_tail": ""
+    },
+    "edge": {
+      "passed": 9,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [
+        "_reward_eval.test_hidden_edge::test_an_eight_megabyte_payload_survives_a_crowd",
+        "_reward_eval.test_hidden_edge::test_an_empty_payload_survives_a_crowd",
+        "_reward_eval.test_hidden_edge::test_a_refresh_from_inside_a_crowd_of_readers"
+      ],
+      "stderr_tail": ""
+    }
+  }
+}

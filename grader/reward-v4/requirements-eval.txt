@@ -1,0 +1,17 @@
+# Evaluator environment: the repository under test plus the oracle's deps.
+#
+#   pip install -e "/path/to/candidate[dev,report]"
+#   pip install -r requirements-eval.txt
+#
+# numpy and scikit-learn back the independent oracle only. The candidate is
+# forbidden from importing them in src/, and evaluate.py enforces that.
+scikit-learn>=1.4
+numpy>=1.26
+
+# Pinned so the ruff baseline/candidate comparison is stable across runs.
+# The repository does not lint clean under recent ruff versions, so the bar
+# is the delta rather than zero -- which only means anything if both sides
+# run the same version.
+ruff==0.16.2
+pytest>=8.2
+PyYAML>=6.0

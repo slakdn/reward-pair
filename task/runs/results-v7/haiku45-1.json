@@ -1,0 +1,78 @@
+{
+  "score": 0.7917,
+  "mutation_score": 0.7917,
+  "passed": false,
+  "killed": 19,
+  "survived": 5,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 4242,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 67,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 3,
+        "total": 3
+      },
+      "confusion": {
+        "killed": 3,
+        "total": 4
+      },
+      "ordering": {
+        "killed": 0,
+        "total": 3
+      },
+      "payload": {
+        "killed": 2,
+        "total": 2
+      },
+      "state": {
+        "killed": 1,
+        "total": 1
+      },
+      "validation": {
+        "killed": 8,
+        "total": 9
+      }
+    },
+    "survived_notes": [
+      "precision_recall_swap: precision and recall trade denominators",
+      "validation_issue_order: duplicate sample ids are reported in encounter order, not sorted",
+      "issue_separator: the issues in a validation error stop being separated",
+      "missing_ids_unsorted: the missing-id list comes back in set order",
+      "pr_tie_grouping: AUPRC emits a point inside a run of equal scores"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

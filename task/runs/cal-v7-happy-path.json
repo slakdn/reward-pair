@@ -1,0 +1,96 @@
+{
+  "score": 0.0417,
+  "mutation_score": 0.0417,
+  "passed": false,
+  "killed": 1,
+  "survived": 23,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 4242,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 7,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 1,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 0,
+        "total": 3
+      },
+      "confusion": {
+        "killed": 0,
+        "total": 4
+      },
+      "ordering": {
+        "killed": 0,
+        "total": 3
+      },
+      "payload": {
+        "killed": 0,
+        "total": 2
+      },
+      "state": {
+        "killed": 0,
+        "total": 1
+      },
+      "validation": {
+        "killed": 0,
+        "total": 9
+      }
+    },
+    "survived_notes": [
+      "metrics_skip_validation: compute_binary_metrics stops validating its inputs",
+      "fpr_denominator: the false positive rate is taken over the wrong denominator",
+      "threshold_strict: a score exactly on the threshold stops counting as unsafe",
+      "duplicate_predictions_ignored: duplicate predictions stop being an issue",
+      "precision_recall_swap: precision and recall trade denominators",
+      "strict_allow_missing_flag: the strict validator becomes the partial one",
+      "counts_fp_fn_swap: the sweep swaps false positives and false negatives",
+      "validation_issue_order: duplicate sample ids are reported in encounter order, not sorted",
+      "trapezoid_right_only: AUROC becomes a right Riemann sum",
+      "scores_from_label: the curves score against the prediction rather than the truth",
+      "prediction_label_ignored: the payload re-derives the predicted label instead of using it",
+      "sweep_rows_reversed: the sweep comes back from 1.0 down to 0.0",
+      "issue_separator: the issues in a validation error stop being separated",
+      "missing_allowed_everywhere: the strict validator tolerates missing predictions and the partial one refuses them",
+      "sweep_key_dropped: the sweep rows lose their false negative rate",
+      "missing_ids_unsorted: the missing-id list comes back in set order",
+      "partial_allow_missing_flag: the partial validator becomes the strict one",
+      "partial_returns_nothing: the partial validator stops naming the samples it dropped",
+      "pr_tie_grouping: AUPRC emits a point inside a run of equal scores",
+      "safe_divide_zero: undefined metrics come back as 0.0 instead of None",
+      "duplicate_threshold: a sample id appearing twice stops being a duplicate",
+      "sweep_upper_bound: the sweep stops at 0.9 and never reports the 1.0 row",
+      "validation_never_raises: validation reports nothing and lets the run continue"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

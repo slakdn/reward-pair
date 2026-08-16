@@ -1,0 +1,91 @@
+{
+  "score": 0.85,
+  "mutation_score": 0.85,
+  "passed": true,
+  "killed": 34,
+  "survived": 6,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 32,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "aggregation": {
+        "killed": 2,
+        "total": 3
+      },
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 4,
+        "total": 6
+      },
+      "consistency": {
+        "killed": 2,
+        "total": 3
+      },
+      "coupling": {
+        "killed": 2,
+        "total": 3
+      },
+      "ordering": {
+        "killed": 3,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "survived_notes": [
+      "missing_ids_unsorted: the missing-id list comes back in set order",
+      "positional_join: samples and predictions are paired by position instead of by id",
+      "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator",
+      "prediction_label_ignored: the payload re-derives the predicted label instead of using it",
+      "sweep_f1_uses_accuracy: a sweep row's f1 is built from accuracy rather than recall"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

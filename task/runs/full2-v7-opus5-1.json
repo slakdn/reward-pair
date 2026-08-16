@@ -1,0 +1,87 @@
+{
+  "score": 0.95,
+  "mutation_score": 0.95,
+  "passed": true,
+  "killed": 38,
+  "survived": 2,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 59,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "aggregation": {
+        "killed": 3,
+        "total": 3
+      },
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 5,
+        "total": 6
+      },
+      "consistency": {
+        "killed": 2,
+        "total": 3
+      },
+      "coupling": {
+        "killed": 3,
+        "total": 3
+      },
+      "ordering": {
+        "killed": 4,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "survived_notes": [
+      "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

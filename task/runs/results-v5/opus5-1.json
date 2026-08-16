@@ -1,0 +1,106 @@
+{
+  "score": 1.0,
+  "score_before_gates": 1.0,
+  "passed": true,
+  "components": {
+    "core": 1.0,
+    "concurrency": 1.0,
+    "consistency": 1.0,
+    "compat": 1.0,
+    "perf": 1.0,
+    "edge": 1.0
+  },
+  "weights": {
+    "core": 0.3,
+    "concurrency": 0.2,
+    "consistency": 0.15,
+    "compat": 0.15,
+    "perf": 0.1,
+    "edge": 0.1
+  },
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "concurrency_gate": false,
+  "unsafe": [],
+  "regression_penalty": false,
+  "tampering": [],
+  "details": {
+    "seed": 4242,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 152,
+      "candidate_total": 158,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "delta": 0,
+      "ok": true
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/datasets/source_backed.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "own_tests": {
+      "added_files": [
+        "tests/test_download_cache.py"
+      ],
+      "passed": 25,
+      "total": 25,
+      "ok": true
+    },
+    "core": {
+      "passed": 34,
+      "reported_total": 34,
+      "denominator": 34,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "concurrency": {
+      "passed": 16,
+      "reported_total": 16,
+      "denominator": 16,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "consistency": {
+      "passed": 9,
+      "reported_total": 9,
+      "denominator": 9,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "compat": {
+      "passed": 17,
+      "reported_total": 17,
+      "denominator": 17,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "perf": {
+      "passed": 8,
+      "reported_total": 8,
+      "denominator": 8,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "edge": {
+      "passed": 12,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [],
+      "stderr_tail": ""
+    }
+  }
+}

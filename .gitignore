@@ -3,6 +3,12 @@
 # as diffs in task/runs/agent-solutions/.
 task/runs/candidates/
 
+# Per-run working copies for the later rounds, same reason as above.
+task/runs/candidates-v4/
+task/runs/candidates-v5/
+task/runs/candidates-v6/
+task/runs/candidates-v7/
+
 # The pristine upstream clone; it is just guard-eval-harness @ f0c8575.
 guard-eval-harness/
 

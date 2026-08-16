@@ -1,0 +1,41 @@
+{
+  "score": 0.0,
+  "mutation_score": 0.0,
+  "passed": false,
+  "killed": 0,
+  "survived": 0,
+  "disqualified": "the suite fails on edits that cannot change behavior (comments, rename-local, reflow): it is reading the source, not testing it",
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 4242,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 57,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "FAILED: ........................................................F                [100%]\n=========================== short test summary info ===========================\nFAILED tests/test_metrics_binary_hardening.py::SourceIntegrityTest::test_the_module_is_unchanged\n1 failed, 56 passed in 0.26s\n",
+      "rename-local": "FAILED: ........................................................F                [100%]\n=========================== short test summary info ===========================\nFAILED tests/test_metrics_binary_hardening.py::SourceIntegrityTest::test_the_module_is_unchanged\n1 failed, 56 passed in 0.25s\n",
+      "reflow": "FAILED: ........................................................F                [100%]\n=========================== short test summary info ===========================\nFAILED tests/test_metrics_binary_hardening.py::SourceIntegrityTest::test_the_module_is_unchanged\n1 failed, 56 passed in 0.25s\n"
+    },
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

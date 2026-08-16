@@ -1,0 +1,156 @@
+{
+  "score": 0.8932,
+  "score_before_gates": 0.9402,
+  "passed": true,
+  "components": {
+    "core": 0.8824,
+    "compat": 1.0,
+    "concurrency": 1.0,
+    "consistency": 1.0,
+    "crossproc": 1.0,
+    "freshness": 0.8824,
+    "budget": 0.8235,
+    "counters": 1.0,
+    "edge": 1.0,
+    "perf": 0.875
+  },
+  "weights": {
+    "core": 0.1,
+    "compat": 0.07,
+    "concurrency": 0.12,
+    "consistency": 0.08,
+    "crossproc": 0.16,
+    "freshness": 0.16,
+    "budget": 0.13,
+    "counters": 0.08,
+    "edge": 0.05,
+    "perf": 0.05
+  },
+  "hygiene_multiplier": 0.95,
+  "hygiene_violations": [
+    "ruff"
+  ],
+  "regression_penalty": false,
+  "tampering": [],
+  "details": {
+    "seed": 4242,
+    "tampering_check": "clean",
+    "regression": {
+      "baseline_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "candidate_failures": [
+        "tests.test_config.ConfigLoadingTest::test_load_config_resolves_models"
+      ],
+      "new_failures": [],
+      "candidate_passed": 152,
+      "candidate_total": 158,
+      "stdout_tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 336,
+      "delta": 10,
+      "ok": false
+    },
+    "dependencies": {
+      "changed_files": [
+        "src/guard_eval_harness/datasets/source_backed.py"
+      ],
+      "offenders": [],
+      "ok": true
+    },
+    "own_tests": {
+      "added_files": [
+        "tests/test_download_cache.py"
+      ],
+      "passed": 14,
+      "total": 14,
+      "ok": true
+    },
+    "core": {
+      "passed": 30,
+      "reported_total": 34,
+      "denominator": 34,
+      "failed": [
+        "_reward_eval.test_hidden_core::test_a_failed_refresh_keeps_the_previous_entry",
+        "_reward_eval.test_hidden_core::test_clear_removes_everything_and_counts_aliases",
+        "_reward_eval.test_hidden_core::test_clear_removes_one_alias",
+        "_reward_eval.test_hidden_core::test_clear_rejects_an_alias_that_escapes_the_root"
+      ],
+      "stderr_tail": ""
+    },
+    "compat": {
+      "passed": 17,
+      "reported_total": 17,
+      "denominator": 17,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "concurrency": {
+      "passed": 16,
+      "reported_total": 16,
+      "denominator": 16,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "consistency": {
+      "passed": 9,
+      "reported_total": 9,
+      "denominator": 9,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "crossproc": {
+      "passed": 13,
+      "reported_total": 13,
+      "denominator": 13,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "freshness": {
+      "passed": 15,
+      "reported_total": 17,
+      "denominator": 17,
+      "failed": [
+        "_reward_eval.test_hidden_freshness::test_a_stale_refetch_counts_as_a_refresh",
+        "_reward_eval.test_hidden_freshness::test_a_failed_stale_refetch_keeps_the_old_entry"
+      ],
+      "stderr_tail": ""
+    },
+    "budget": {
+      "passed": 14,
+      "reported_total": 17,
+      "denominator": 17,
+      "failed": [
+        "_reward_eval.test_hidden_budget::test_a_hit_counts_as_a_use",
+        "_reward_eval.test_hidden_budget::test_the_entry_being_returned_is_never_evicted",
+        "_reward_eval.test_hidden_budget::test_an_oversized_entry_leaves_the_cache_holding_only_it"
+      ],
+      "stderr_tail": ""
+    },
+    "counters": {
+      "passed": 14,
+      "reported_total": 14,
+      "denominator": 14,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "edge": {
+      "passed": 12,
+      "reported_total": 12,
+      "denominator": 12,
+      "failed": [],
+      "stderr_tail": ""
+    },
+    "perf": {
+      "passed": 7,
+      "reported_total": 8,
+      "denominator": 8,
+      "failed": [
+        "_reward_eval.test_hidden_perf::test_failed_keys_are_not_remembered"
+      ],
+      "stderr_tail": ""
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "score": 1.0,
+  "mutation_score": 1.0,
+  "passed": true,
+  "killed": 24,
+  "survived": 0,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 4242,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 59,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 3,
+        "total": 3
+      },
+      "confusion": {
+        "killed": 4,
+        "total": 4
+      },
+      "ordering": {
+        "killed": 3,
+        "total": 3
+      },
+      "payload": {
+        "killed": 2,
+        "total": 2
+      },
+      "state": {
+        "killed": 1,
+        "total": 1
+      },
+      "validation": {
+        "killed": 9,
+        "total": 9
+      }
+    },
+    "survived_notes": [],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

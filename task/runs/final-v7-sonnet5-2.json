@@ -1,0 +1,96 @@
+{
+  "score": 0.8372,
+  "mutation_score": 0.8372,
+  "passed": true,
+  "killed": 36,
+  "survived": 7,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 32,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "aggregation": {
+        "killed": 2,
+        "total": 3
+      },
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 4,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 4,
+        "total": 6
+      },
+      "consistency": {
+        "killed": 2,
+        "total": 3
+      },
+      "coupling": {
+        "killed": 2,
+        "total": 3
+      },
+      "metamorphic": {
+        "killed": 1,
+        "total": 3
+      },
+      "ordering": {
+        "killed": 4,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 10,
+        "total": 10
+      }
+    },
+    "survived_notes": [
+      "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
+      "positional_join: samples and predictions are paired by position instead of by id",
+      "scores_rounded_before_use: scores are rounded to two places before any metric sees them",
+      "validation_ids_case_folded: sample ids stop being compared exactly",
+      "prediction_label_ignored: the payload re-derives the predicted label instead of using it",
+      "sweep_f1_uses_accuracy: a sweep row's f1 is built from accuracy rather than recall",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

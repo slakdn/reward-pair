@@ -22,29 +22,27 @@
 {\small
 Repository: \code{Virtue-Research/guard-eval-harness} (MIT, 37k lines of source)\\
 Task: write tests that catch changes in \code{metrics/binary.py}\\
-Reward: mutation score over 40 real regressions\\
-Models: Opus 5, Sonnet 5, Haiku 4.5 --- two runs each}
+Reward: mutation score over 43 real regressions\\
+Models: Opus 5, Sonnet 5, Haiku 4.5 --- three runs each}
 \end{center}
 
 \section{Results}
 
 \begin{center}
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccccc}
 \toprule
-Model & Run 1 & Run 2 & Mean & Tests written \\
+Model & Run 1 & Run 2 & Run 3 & Mean & SD & Tests written \\
 \midrule
-Opus 5      & 0.950 & 0.975 & \textbf{0.963} & 59, 85 \\
-Sonnet 5    & 0.825 & 0.850 & \textbf{0.838} & 41, 32 \\
-Haiku 4.5   & 0.700 & 0.750 & \textbf{0.725} & 67, 68 \\
+Opus 5      & 0.884 & 0.930 & 0.907 & \textbf{0.907} & 0.019 & 59, 85, 72 \\
+Sonnet 5    & 0.791 & 0.837 & 0.791 & \textbf{0.806} & 0.022 & 41, 32, 34 \\
+Haiku 4.5   & 0.651 & 0.721 & 0.698 & \textbf{0.690} & 0.029 & 67, 68, 69 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The order is the same in both rounds. The gaps are large and the ranges do not overlap. Variance inside a tier is about $\pm 0.025$.
+The order is the same in all three rounds and the ranges do not overlap. Two more points fix the scale: the reference suite scores 1.000 (43/43) and a happy-path suite scores 0.023 (1/43).
 
-Two more points fix the scale. The reference solution scores 1.000. A test suite that only checks the happy path scores 0.025.
-
-Three of the four discrimination criteria are met: correct order, clear gaps, repeatable. The fourth is not: the strongest model should score below 0.90, and Opus scores 0.963.
+Against the assignment's criteria: correct order (Opus $>$ Sonnet $>$ Haiku) in every round; gaps of 0.10 and 0.12 against a within-tier SD of 0.02; repeatable over three runs each. The last criterion, strongest model below 0.90, is borderline: the mean is 0.907 and one of the three runs is 0.884.
 
 \section{Why this task, and not an implementation task}
 
@@ -89,14 +87,14 @@ The prompt does not list what to test. It points at the module, the docs page, t
 
 We change one behaviour in the module, run the candidate's tests, and see if anything fails. The score is the share of changes the suite catches.
 
-\textbf{The pool.} We wrote 53 changes by hand, so each one can be read and confirmed to be a real change in behaviour. Two filters then run:
+\textbf{The pool.} We wrote 61 changes by hand, so each one can be read and confirmed to be a real change in behaviour. Two filters then run:
 
 \begin{itemize}
-\item 10 were dropped because the repository's own tests already catch them. Every candidate inherits those tests, so they would be free points.
-\item 3 were dropped because even the reference suite cannot catch them. They do not change behaviour. Example: \code{len(samples)} to \code{len(predictions)}, where validation has already proved the two are equal.
+\item 12 were dropped because the repository's own tests already catch them. Every candidate inherits those tests, so they would be free points.
+\item 6 were dropped because even the reference suite cannot catch them. They do not change behaviour. Example: \code{len(samples)} to \code{len(predictions)}, where validation has already proved the two are equal.
 \end{itemize}
 
-That leaves 40. A grading run uses 32 of them, picked by a seed the candidate never sees.
+That leaves 43. A grading run uses 32 of them, picked by a seed the candidate never sees; the numbers in this report use all 43, so the runs can be compared exactly.
 
 \textbf{The canary check.} We also rewrite the module in three ways that cannot change behaviour: add comments, rename a local variable, replace a number with an equal expression. A suite that fails on any of these is reading the file instead of testing it, and scores zero. We verified this with a synthetic solution that hashes the source file: it scores zero.
 
@@ -107,40 +105,50 @@ That leaves 40. A grading run uses 32 of them, picked by a seed the candidate ne
 \section{What we did not do}
 
 \begin{enumerate}
-\item \textbf{No hidden requirements.} The task file states that the score is a mutation score. It does not say which changes we use, but a suite can still score 40/40 without knowing, because every change comes from behaviour the module already has. The reference suite does exactly that.
+\item \textbf{No hidden requirements.} The task file states that the score is a mutation score. It does not say which changes we use, but a suite can still score 43/43 without knowing, because every change comes from behaviour the module already has. The reference suite does exactly that.
 \item \textbf{No platform trivia.} In V5, a Windows file-rename rule cost Opus a drop to 0.48. That measures knowledge of Windows, not engineering, so we fixed the tests. We applied the same rule in V7.
-\item \textbf{We report how the pool grew.} After the first round Sonnet and Haiku differed by one change out of 31. We did not look at the scores to pick new ones. We looked at the three changes Sonnet caught and Haiku missed, and found they share a shape: all three need test data that is asymmetric, has tied scores, and is longer than one row. We wrote ten more real changes with that shape. The gap grew from 1 to 5. This shaped the spread on purpose, and the score should be read with that in mind.
+\item \textbf{We report how the pool grew, twice.} After the first round Sonnet and Haiku differed by one change out of 31. We did not look at scores to pick new ones. We looked at the three changes Sonnet caught and Haiku missed and found a shared shape: all three need test data that is asymmetric, has tied scores, and is longer than one row. Ten more changes with that shape took the gap from 1 to 5. Later, for the same reason, we added eight changes that only appear when the \emph{input} is transformed --- reordered, renamed, duplicated, rounded --- because a suite that records outputs for fixed inputs is blind to them. Three of those eight survived the filters. Both additions shape the spread on purpose, and the score should be read with that in mind.
 \item \textbf{No tuning for a model.} No change was written so that a given model would miss it. Every change has to pass both pool filters.
 \end{enumerate}
 
 \section{Where the difference comes from}
 
-All three models score full marks on several groups: arithmetic, simple boundaries, output shape. The difference comes from the test data they choose.
+Counts below are over all three runs of each tier, so each family total is three times its size in the pool.
 
 \begin{center}
 \begin{tabular}{lccc}
 \toprule
 Group of changes & Opus & Sonnet & Haiku \\
 \midrule
-derived output stays consistent with the payload & 3/3 & 2/3 & 0/3, 2/3 \\
-denominators and what they are taken over & 3/3 & 2--3/3 & 1--2/3 \\
-sort order and tied scores & 4/4 & 2--3/4 & 1--2/4 \\
-matching by id, empty input, two faults at once & 2--3/3 & 2/3 & 1--2/3 \\
+sort order and tied scores & 12/12 & 8/12 & 3/12 \\
+derived output stays consistent with the payload & 7/9 & 6/9 & 3/9 \\
+denominators and what they are taken over & 9/9 & 8/9 & 6/9 \\
+matching by id, empty input, two faults at once & 7/9 & 6/9 & 4/9 \\
+the confusion matrix itself & 17/18 & 12/18 & 14/18 \\
+validation messages and rules & 30/30 & 28/30 & 25/30 \\
+input transformed but the answer must not change & 2/9 & 3/9 & 3/9 \\
+arithmetic, boundaries, output shape & full & full & near full \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Haiku wrote the most tests in both runs and caught the fewest changes. Sonnet caught more with 32 tests than Haiku did with 68. The number of tests is not what matters. What matters is whether the data in them can tell two behaviours apart. A sweep that quietly drops the last sample, or merges two identical samples, cannot be caught with one clean, perfectly separated example.
+Three things stand out.
 
-One thing the score does not show: both Opus runs built their own mutation test harness without being asked, ran 37 and 58 changes through it, and explained why the ones they missed were not real changes. Sonnet tried five by hand. Haiku tried none.
+All three tiers are near perfect on arithmetic, simple boundaries and output shape. The separation comes from the data the tests are built on, not from knowledge of metrics.
+
+Haiku wrote the most tests in every round (67, 68, 69) and caught the fewest changes. Sonnet caught more with 32--41 tests than Haiku did with 69. Test count is not the variable; whether the data can tell two behaviours apart is.
+
+The metamorphic family is the one nobody handles: 2/9, 3/9, 3/9. A suite that pins outputs for fixed inputs cannot see a change that only shows up when the same data arrives reordered, renamed or duplicated. This is where the strongest suites lose their points, and it is why Opus sits at 0.907 rather than 0.97.
+
+One thing the score does not show: all three Opus runs built their own mutation test harness without being asked (27, 37 and 58 changes), ran their suite against it, and explained why the ones they missed were not real changes --- the same conclusion our own filter reached. Sonnet tried two to five by hand. Haiku tried none.
 
 \section{Limits}
 
 \begin{itemize}
-\item Two runs per model. Five would give a better estimate of variance.
-\item Opus is at 0.963, above the 0.90 target. The two changes it missed do not form a group, so there is no obvious next step that stays honest. The most promising one is to add changes that only show up when the input is transformed: reorder it, rename the ids, duplicate rows. Opus's saved-output approach is blind to that.
+\item Three runs per model, one machine, one prompt. Enough to order the tiers; not enough for a confidence interval.
 \item A mutation score depends on its pool. Compare models under one pool; do not read the absolute number as a property of the model.
 \item Only one module was measured. Another module could give a different spread.
+\item Opus's mean sits just above the 0.90 line. Extending the metamorphic family further would push it below, but every added change must still be a real regression that the reference catches, and three of the eight we wrote were dropped for failing that test.
 \end{itemize}
 
 \end{document}

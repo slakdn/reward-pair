@@ -62,7 +62,7 @@ TARGET = mutants.TARGET
 
 # How many regressions one grading run uses. The pool is larger, and the draw
 # is seeded, so no two runs ask exactly the same question.
-SAMPLE_SIZE = 40
+SAMPLE_SIZE = 43
 
 # The existing suite the candidate inherits and must keep green.
 INHERITED_TESTS = "tests/test_metrics_binary.py"

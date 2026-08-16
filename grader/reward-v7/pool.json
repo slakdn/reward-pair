@@ -39,7 +39,10 @@
     "safe_divide_numerator",
     "positional_join",
     "empty_sweep",
-    "first_issue_only"
+    "first_issue_only",
+    "validation_ids_case_folded",
+    "sweep_seen_once_per_score",
+    "scores_rounded_before_use"
   ],
   "already_covered": [
     "sweep_lower_bound",
@@ -51,12 +54,17 @@
     "roc_class_guard",
     "pr_class_guard",
     "sweep_threshold_label",
-    "curves_on_flagged_subset"
+    "curves_on_flagged_subset",
+    "curves_keep_input_order",
+    "pr_curve_keeps_input_order"
   ],
   "undetectable": [
     "pr_auc_empty_precision",
     "accuracy_denominator",
-    "count_reported"
+    "count_reported",
+    "sorts_predictions_by_id",
+    "ties_break_on_label",
+    "counts_from_first_match"
   ],
   "unapplied": [],
   "kinds": {
@@ -69,6 +77,7 @@
     "payload": 4,
     "consistency": 4,
     "aggregation": 3,
-    "coupling": 3
+    "coupling": 3,
+    "metamorphic": 8
   }
 }

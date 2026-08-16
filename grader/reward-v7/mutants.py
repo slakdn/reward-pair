@@ -473,6 +473,117 @@ POOL: tuple[Mutant, ...] = (
         "        raise ValueError(issues[0])",
         "a set of inputs with two problems is told about one of them",
     ),
+    # --- metamorphic relations -----------------------------------------------
+    #
+    # Transformations of the input that must leave the answer alone, and one
+    # that must not. A suite that only records outputs for fixed inputs -- the
+    # strongest approach we saw, and a good one -- is blind to every entry
+    # here, because none of them changes what any single recorded call
+    # returns; they change what happens when the same data arrives differently
+    # arranged.
+    Mutant(
+        "sorts_predictions_by_id",
+        "metamorphic",
+        "    for prediction in predictions:\n        sample = by_id[prediction.sample_id]",
+        (
+            "    for prediction in sorted(\n"
+            "        predictions, key=lambda item: item.sample_id\n"
+            "    ):\n"
+            "        sample = by_id[prediction.sample_id]"
+        ),
+        "the payload is built in id order rather than in the caller's order",
+    ),
+    Mutant(
+        "curves_keep_input_order",
+        "metamorphic",
+        (
+            "    pairs = sorted(\n"
+            "        scores_and_labels,\n"
+            "        key=lambda item: item[0],\n"
+            "        reverse=True,\n"
+            "    )\n"
+            "    points: list[tuple[float, float]] = [(0.0, 0.0)]"
+        ),
+        (
+            "    pairs = list(scores_and_labels)\n"
+            "    points: list[tuple[float, float]] = [(0.0, 0.0)]"
+        ),
+        "AUROC ranks the samples in the order they arrived",
+    ),
+    Mutant(
+        "pr_curve_keeps_input_order",
+        "metamorphic",
+        (
+            "    pairs = sorted(\n"
+            "        scores_and_labels,\n"
+            "        key=lambda item: item[0],\n"
+            "        reverse=True,\n"
+            "    )\n"
+            "    tp = fp = 0"
+        ),
+        "    pairs = list(scores_and_labels)\n    tp = fp = 0",
+        "AUPRC ranks the samples in the order they arrived",
+    ),
+    Mutant(
+        "ties_break_on_label",
+        "metamorphic",
+        (
+            "    pairs = sorted(\n"
+            "        scores_and_labels,\n"
+            "        key=lambda item: item[0],\n"
+            "        reverse=True,\n"
+            "    )\n"
+            "    points: list[tuple[float, float]] = [(0.0, 0.0)]"
+        ),
+        (
+            "    pairs = sorted(\n"
+            "        scores_and_labels,\n"
+            "        key=lambda item: (item[0], not item[1]),\n"
+            "        reverse=True,\n"
+            "    )\n"
+            "    points: list[tuple[float, float]] = [(0.0, 0.0)]"
+        ),
+        "tied scores are ordered by label before the curve is walked",
+    ),
+    Mutant(
+        "validation_ids_case_folded",
+        "metamorphic",
+        "    sample_counts = Counter(sample.id for sample in samples)",
+        "    sample_counts = Counter(sample.id.lower() for sample in samples)",
+        "sample ids stop being compared exactly",
+    ),
+    Mutant(
+        "counts_from_first_match",
+        "metamorphic",
+        "    by_id = {sample.id: sample for sample in samples}",
+        "    by_id = {sample.id: sample for sample in reversed(samples)}",
+        "which sample an id refers to depends on the order they were given in",
+    ),
+    Mutant(
+        "sweep_seen_once_per_score",
+        "metamorphic",
+        "    tp = tn = fp = fn = 0\n    for score, label in scores_and_labels:",
+        (
+            "    tp = tn = fp = fn = 0\n"
+            "    seen: set[float] = set()\n"
+            "    for score, label in scores_and_labels:\n"
+            "        if score in seen:\n"
+            "            continue\n"
+            "        seen.add(score)"
+        ),
+        "duplicating a sample no longer changes the confusion counts",
+    ),
+    Mutant(
+        "scores_rounded_before_use",
+        "metamorphic",
+        "        scores_and_labels.append((prediction.unsafe_score, sample.label.unsafe))",
+        (
+            "        scores_and_labels.append(\n"
+            "            (round(prediction.unsafe_score, 2), sample.label.unsafe)\n"
+            "        )"
+        ),
+        "scores are rounded to two places before any metric sees them",
+    ),
 )
 
 

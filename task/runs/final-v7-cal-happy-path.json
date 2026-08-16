@@ -1,0 +1,131 @@
+{
+  "score": 0.0233,
+  "mutation_score": 0.0233,
+  "passed": false,
+  "killed": 1,
+  "survived": 42,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 7,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "aggregation": {
+        "killed": 0,
+        "total": 3
+      },
+      "arithmetic": {
+        "killed": 1,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 0,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 0,
+        "total": 6
+      },
+      "consistency": {
+        "killed": 0,
+        "total": 3
+      },
+      "coupling": {
+        "killed": 0,
+        "total": 3
+      },
+      "metamorphic": {
+        "killed": 0,
+        "total": 3
+      },
+      "ordering": {
+        "killed": 0,
+        "total": 4
+      },
+      "payload": {
+        "killed": 0,
+        "total": 3
+      },
+      "state": {
+        "killed": 0,
+        "total": 2
+      },
+      "validation": {
+        "killed": 0,
+        "total": 10
+      }
+    },
+    "survived_notes": [
+      "unknown_ids_ignored: a prediction for an unknown sample stops being an issue",
+      "missing_ids_unsorted: the missing-id list comes back in set order",
+      "strict_allow_missing_flag: the strict validator becomes the partial one",
+      "f1_positive_guard: the sweep divides by zero instead of reporting f1 as None",
+      "sweep_accuracy_scope: a sweep row's accuracy is taken over the samples it flagged",
+      "roc_tie_grouping: AUROC emits a point inside a run of equal scores",
+      "partial_returns_nothing: the partial validator stops naming the samples it dropped",
+      "first_issue_only: a set of inputs with two problems is told about one of them",
+      "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
+      "fpr_denominator: the false positive rate is taken over the wrong denominator",
+      "sweep_upper_bound: the sweep stops at 0.9 and never reports the 1.0 row",
+      "sweep_drops_last: the sweep describes every sample but the last one",
+      "sweep_row_offset: each sweep row is labelled with one threshold and counted at the next",
+      "auprc_is_auroc: AUPRC reports the ROC area",
+      "sweep_rows_reversed: the sweep comes back from 1.0 down to 0.0",
+      "pr_tie_grouping: AUPRC emits a point inside a run of equal scores",
+      "metrics_skip_validation: compute_binary_metrics stops validating its inputs",
+      "sweep_input_dropped: the sweep only ever sees the first sample",
+      "sweep_key_dropped: the sweep rows lose their false negative rate",
+      "safe_divide_zero: undefined metrics come back as 0.0 instead of None",
+      "duplicate_threshold: a sample id appearing twice stops being a duplicate",
+      "positional_join: samples and predictions are paired by position instead of by id",
+      "issue_separator: the issues in a validation error stop being separated",
+      "missing_allowed_everywhere: the strict validator tolerates missing predictions and the partial one refuses them",
+      "validation_never_raises: validation reports nothing and lets the run continue",
+      "precision_recall_swap: precision and recall trade denominators",
+      "partial_allow_missing_flag: the partial validator becomes the strict one",
+      "scores_rounded_before_use: scores are rounded to two places before any metric sees them",
+      "threshold_strict: a score exactly on the threshold stops counting as unsafe",
+      "validation_issue_order: duplicate sample ids are reported in encounter order, not sorted",
+      "validation_ids_case_folded: sample ids stop being compared exactly",
+      "empty_sweep: an empty dataset produces no sweep rows at all",
+      "safe_divide_numerator: a rate of exactly zero is reported as undefined",
+      "metrics_fp_fn_swap: the payload swaps false positives and false negatives",
+      "prediction_label_ignored: the payload re-derives the predicted label instead of using it",
+      "counts_fp_fn_swap: the sweep swaps false positives and false negatives",
+      "scores_from_label: the curves score against the prediction rather than the truth",
+      "sweep_seen_once_per_score: duplicating a sample no longer changes the confusion counts",
+      "duplicate_predictions_ignored: duplicate predictions stop being an issue",
+      "sweep_f1_uses_accuracy: a sweep row's f1 is built from accuracy rather than recall",
+      "trapezoid_right_only: AUROC becomes a right Riemann sum",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}

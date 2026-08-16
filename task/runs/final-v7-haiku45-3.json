@@ -1,0 +1,102 @@
+{
+  "score": 0.6977,
+  "mutation_score": 0.6977,
+  "passed": false,
+  "killed": 30,
+  "survived": 13,
+  "disqualified": null,
+  "hygiene_multiplier": 1.0,
+  "hygiene_violations": [],
+  "regression_penalty": false,
+  "details": {
+    "seed": 7,
+    "untouchables": "clean",
+    "suite_files": [
+      "tests/test_metrics_binary_hardening.py"
+    ],
+    "tests_collected": 69,
+    "passes_unmutated": {
+      "ok": true,
+      "tail": ""
+    },
+    "canaries": {
+      "comments": "ok",
+      "rename-local": "ok",
+      "reflow": "ok"
+    },
+    "by_kind": {
+      "aggregation": {
+        "killed": 3,
+        "total": 3
+      },
+      "arithmetic": {
+        "killed": 2,
+        "total": 2
+      },
+      "boundary": {
+        "killed": 3,
+        "total": 4
+      },
+      "confusion": {
+        "killed": 5,
+        "total": 6
+      },
+      "consistency": {
+        "killed": 1,
+        "total": 3
+      },
+      "coupling": {
+        "killed": 1,
+        "total": 3
+      },
+      "metamorphic": {
+        "killed": 1,
+        "total": 3
+      },
+      "ordering": {
+        "killed": 1,
+        "total": 4
+      },
+      "payload": {
+        "killed": 3,
+        "total": 3
+      },
+      "state": {
+        "killed": 2,
+        "total": 2
+      },
+      "validation": {
+        "killed": 8,
+        "total": 10
+      }
+    },
+    "survived_notes": [
+      "missing_ids_unsorted: the missing-id list comes back in set order",
+      "sweep_dedupes_samples: the sweep counts two identical (score, label) samples once",
+      "sweep_row_offset: each sweep row is labelled with one threshold and counted at the next",
+      "pr_tie_grouping: AUPRC emits a point inside a run of equal scores",
+      "metrics_skip_validation: compute_binary_metrics stops validating its inputs",
+      "positional_join: samples and predictions are paired by position instead of by id",
+      "issue_separator: the issues in a validation error stop being separated",
+      "scores_rounded_before_use: scores are rounded to two places before any metric sees them",
+      "threshold_strict: a score exactly on the threshold stops counting as unsafe",
+      "validation_issue_order: duplicate sample ids are reported in encounter order, not sorted",
+      "validation_ids_case_folded: sample ids stop being compared exactly",
+      "empty_sweep: an empty dataset produces no sweep rows at all",
+      "sweep_fnr_denominator: the sweep's false negative rate uses the wrong denominator"
+    ],
+    "determinism": {
+      "first": true,
+      "second": true
+    },
+    "regression": {
+      "ok": true,
+      "tail": ""
+    },
+    "ruff": {
+      "baseline": 326,
+      "candidate": 326,
+      "ok": true
+    }
+  }
+}
